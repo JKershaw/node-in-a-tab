@@ -17,6 +17,9 @@ export function placeFor(s, last) {
   }
   return i;
 }
+// In rules, the program's own address, as it knows it, becomes the one that the page has here
+const RULE_HOST = /(^|[\s;,])(?:https?:\/\/)?(?:localhost|127\.0\.0\.1|\[::1\]):(\d+)(?=[/\s;,]|$)/gi;
+const ownRules = (policy, port, origin) => policy.replace(RULE_HOST, (all, before, p) => +p === port ? before + origin : all);
 // The rules of a page about what may run in it, with what our script needs added
 export function loosen(policy, nonce, origin) {
   let used = false;
@@ -56,7 +59,7 @@ export function makePages({ ports, script, key, report, addressOf }) {
             const n = k.toLowerCase();
             if (n === 'set-cookie') { jar(port).set(v, address); baked = true; continue; }
             if (n === 'x-frame-options' || ADDED.some(([x]) => x.toLowerCase() === n) || n === 'connection' || n === 'transfer-encoding' || n === 'keep-alive') continue;
-            if (n === 'content-security-policy') { if (put) { const l = loosen(v, nonce, own); used ||= l.used; if (l.policy) headers.push([k, l.policy]); } else { const p = v.split(',').map((x) => x.split(';').filter((y) => !/^\s*frame-ancestors\b/i.test(y)).join(';')).join(','); if (p.trim()) headers.push([k, p]); } continue; }
+            if (n === 'content-security-policy') { const rules = ownRules(v, port, own); if (put) { const l = loosen(rules, nonce, own); used ||= l.used; if (l.policy) headers.push([k, l.policy]); } else { const p = rules.split(',').map((x) => x.split(';').filter((y) => !/^\s*frame-ancestors\b/i.test(y)).join(';')).join(','); if (p.trim()) headers.push([k, p]); } continue; }
             if (n === 'location') { let to = v; try { const u = new URL(v, `http://localhost:${port}${address}`); if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(u.hostname) && +(u.port || 80) === port) to = own + u.pathname + u.search + u.hash; else to = u.href; } catch { /* as it was */ } headers.push([k, to]); continue; }
             headers.push([k, v]);
           }
