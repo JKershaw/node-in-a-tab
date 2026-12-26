@@ -32,7 +32,7 @@ Then open http://localhost:3000 in Chrome or Edge. It needs no other browser and
 - Child processes, pipes, signals, workers, `http`, WebSockets, `zlib`, `crypto`, npm, `git clone`, and Python for small jobs.
 - 2,694 of the 2,878 tests of Node's own that apply to it. The other 184 are listed in [node-tests.txt](made/node-tests.txt).
 - Programs in machine code don't run, nor do `.node` files. There are no raw connections to the internet, and a program reaches only the sites that allow web pages.
-- `git push` to GitHub doesn't work yet.
+- `git push` to GitHub works if the page brings a relay ([calls.md](canon/node-in-a-tab/calls.md)), because GitHub refuses web pages.
 
 The full list is in the [notes](made/NOTES.md). It is young, and an experiment.
 

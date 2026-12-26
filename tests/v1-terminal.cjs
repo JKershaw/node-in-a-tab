@@ -46,6 +46,12 @@ test('sh-in-a-terminal', { v, time: 20000 }, async t => {
   const p = await t.start('shell', [], { size }); await p.until(t.dir.split('/').pop()); await p.write('cd inner\r'); await p.until(/cd inner\s[^]*inner/); await t.sleep(100); await p.write('node -p 6*7\r'); await p.until(/[\r\nl]42\r?\n/); await t.sleep(100); await p.write('\x1b[A\r'); await p.until(/[\r\nl]42\r?\n/);
   await t.sleep(100); await p.write('node x.js\r'); await p.until(/[\r\nl]started/); await p.write('\x03'); await p.until('handler ran'); await t.sleep(200); await p.write('echo code $?\r'); await p.until('code 3'); await t.sleep(100); await p.write('node -e "setInterval(() => {}, 1000); console.log(1+1)"\r'); await p.until(/[\r\nl]2\r?\n/); await p.write('\x03'); await t.sleep(300); await p.write('echo code $?\r'); await p.until('code 130'); t.ok(!await p.over(), 'Ctrl+C ended the shell'); await p.write('exit 5\r'); t.is((await p.end()).code, 5, 'the exit code of `exit 5` in the shell');
 });
+// A shell may have some commands of its own. Ctrl+C ends them like any other.
+test('sh-ctrl-c-while-it-reads', { v, time: 20000 }, async t => {
+  await t.files({ 'inner/f': 'x' }); const p = await t.start('shell', [], { size }); await p.until(t.dir.split('/').pop());
+  await p.write('cat; echo never\r'); await t.sleep(300); await p.write('one\r'); await p.until(/one[^]*one/); await p.write('\x03'); await p.write('echo code $?\r'); await p.until('code 130', 5000); t.ok(!/[\r\nl]never/.test(await p.out()), 'what stood behind cat ran');
+  await t.sleep(100); await p.write('cat inner/f -\r'); await p.until(/[\r\nl]x/); await p.write('\x03'); await p.write('exit 5\r'); t.is((await p.end()).code, 5, 'the shell goes on, and its `exit 5`');
+});
 test('dev-tty', { v }, async t => { const p = await t.prog(js`const r = require('child_process').spawnSync('node', ['-e', 'require("fs").writeFileSync("/dev/tty", "straight to it\\n"); console.log("captured")']); console.log('was', String(r.stdout), String(r.stderr))`, { size }); t.is(lf((await p.end()).out), 'straight to it\nwas captured\n \n', '/dev/tty'); });
 
 test('colours-in-a-terminal', { v }, async t => { const c = `console.log(1, { a: 'x' })`; const p = await t.prog(c, { size }); await p.end(); t.is(lf(await p.raw()), "\x1b[33m1\x1b[39m { a: \x1b[32m'x'\x1b[39m }\n", 'console.log in a terminal'); const q = await t.prog(c); await q.end(); t.is(await q.raw(), "1 { a: 'x' }\n", 'console.log without a terminal'); });

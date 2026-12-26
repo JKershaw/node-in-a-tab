@@ -106,9 +106,10 @@ function shell(sys, L, args, env, data) {
 
   // ---- Running
   const finished = new Map();
+  const hear = () => { const mail = L.takeMail(); while (mail.length) { const x = mail.shift(); if (x.t === 'exit') finished.set(x.pid, x); else if (x.t === 'signal' && x.sig === SIG.SIGINT) interrupted = true; else if (x.t === 'answer') L.onMail.answer(x); } return interrupted; };
   function waitFor(pid) {
     sys.handlers([1 << SIG.SIGINT, interactive ? 1 << (SIG.SIGWINCH - 0) : 0].map((x, i) => i ? 0 : x));
-    L.sleepUntil(() => { const mail = L.takeMail(); while (mail.length) { const x = mail.shift(); if (x.t === 'exit') finished.set(x.pid, x); else if (x.t === 'signal' && x.sig === SIG.SIGINT) interrupted = true; else if (x.t === 'answer') L.onMail.answer(x); } return finished.has(pid); });
+    L.sleepUntil(() => { hear(); return finished.has(pid); });
     if (!interactive) sys.handlers([0, 0]);
     const x = finished.get(pid); finished.delete(pid); return x;
   }
@@ -187,7 +188,7 @@ function shell(sys, L, args, env, data) {
     echo(a, fds) { let nl = '\n', esc = false; while (/^-[neE]+$/.test(a[0] ?? '')) { if (a[0].includes('n')) nl = ''; if (a[0].includes('e')) esc = true; a = a.slice(1); } let s = a.join(' '); if (esc) s = s.replace(/\\(n|t|r|\\|e|0[0-7]{0,3})/g, (m, c) => ({ n: '\n', t: '\t', r: '\r', '\\': '\\', e: '\x1b' })[c] ?? String.fromCharCode(parseInt(c, 8))); write(fds, s + nl); },
     export(a, fds) { if (!a.length || a[0] === '-p') { write(fds, [...vars].filter(([, v]) => v.out).map(([k, v]) => `export ${k}='${v.value.replace(/'/g, "'\\''")}'\n`).join('')); return 0; } for (const x of a) { const m = /^([A-Za-z_]\w*)(?:=([^]*))?$/.exec(x); if (!m) { say(fds, `sh: export: ${x}: bad variable name\n`); return 1; } if (m[2] !== undefined) setVar(m[1], m[2]); const v = vars.get(m[1]); if (v) v.out = true; } return 0; },
     exit([n]) { L.exit(n === undefined ? status : parseInt(n, 10) || 0); },
-    cat(a, fds) { const pour = (fd) => { const b = new Uint8Array(65536); for (;;) { let k; L.sleepUntil(() => (k = sys.read(fd, b, 0, 65536)) !== AGAIN); if (k <= 0) break; L.writeAll(fds[1], b, 0, k); } }; if (!a.length) a = ['-']; let code = 0; for (const p of a) { let fd; try { fd = p === '-' ? fds[0] : sys.open(p, 0); } catch (e) { say(fds, `cat: ${p}: ${why(e)}\n`); code = 1; continue; } try { pour(fd); } catch (e) { if (e.code === 'EPIPE') throw e; say(fds, `cat: ${p}: ${why(e)}\n`); code = 1; } finally { if (p !== '-') sys.close(fd); } } return code; },
+    cat(a, fds) { const pour = (fd) => { const b = new Uint8Array(65536); for (;;) { let k; L.sleepUntil(() => (interactive && hear()) || (k = sys.read(fd, b, 0, 65536)) !== AGAIN); if (!(k > 0)) break; L.writeAll(fds[1], b, 0, k); } }; if (!a.length) a = ['-']; let code = 0; for (const p of a) { let fd; try { fd = p === '-' ? fds[0] : sys.open(p, 0); } catch (e) { say(fds, `cat: ${p}: ${why(e)}\n`); code = 1; continue; } try { pour(fd); } catch (e) { if (e.code === 'EPIPE') throw e; say(fds, `cat: ${p}: ${why(e)}\n`); code = 1; } finally { if (p !== '-') sys.close(fd); } if (interactive && interrupted) { L.print(1, '\n'); return 130; } } return code; },
     ls(a, fds) {
       const p = options(a, 'aAl1', 'ls', fds); if (!p) return 2; const { o, rest } = p, tty = sys.kind(fds[1]) === 'TTY';
       const show = (names, dir) => { if (o.l) return names.map((n) => { const s = sys.stat(dir + n, false), t = s.mode & S_IFMT, d = new Date(s.mtime).toISOString().slice(0, 16).replace('T', ' '); return `${t === S_IFDIR ? 'd' : t === S_IFLNK ? 'l' : '-'}${[6, 3, 0].map((x) => 'rwx'.split('').map((c, i) => (s.mode >> x) & (4 >> i) ? c : '-').join('')).join('')} ${String(s.nlink).padStart(2)} ${get('USER') ?? 1000} ${String(s.size).padStart(8)} ${d} ${n}${t === S_IFLNK ? ' -> ' + toText(sys.readlink(dir + n)) : ''}\n`; }).join('');
