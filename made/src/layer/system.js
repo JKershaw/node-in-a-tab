@@ -1,11 +1,19 @@
 // process_methods, os, timers, task_queue, async_wrap, options, util, messaging and all the small ones
-import { toBytes } from '../files.js';
+import { toBytes, toText } from '../files.js';
 import { SIG } from '../signals.js';
+import { WASM, STANDS } from '../machine.js';
 
 export function systemBindings(L) {
   const { sys, bindings, data, host, uvException, Errno, uv, symbols, privateSymbols, nop, no, noClass, AsyncWrap, HandleWrap, ReqWrap } = L, V = data.values, { performance, Promise } = L.browser;
   const plain = (e, call, ...a) => e instanceof Errno ? uvException(e.code, call, ...a) : e;
   const started = performance.now(), origin = performance.timeOrigin;
+
+  // A .node file of a tool that has a version for the browser: that one is loaded in its place (src/machine.js)
+  const standIn = (m, file) => {
+    const [, dir, name] = /^(.*\/node_modules\/((?:@[^/]+\/)?[^/]+))\/[^/]+\.node$/.exec(file) ?? []; if (!STANDS[name]) return false;
+    const [tool, other, entry] = STANDS[name], { version } = JSON.parse(toText(sys.readFile(`${dir}/package.json`)));
+    m.exports = { ...m.require(`${m.require(WASM)(other, version, tool)}/${entry}`) }; return true;
+  };
 
   // ---- Command line options: src/node_options.cc, over the list that the real one gives
   const info = new Map(data.options.options), aliases = new Map(data.options.aliases), T = data.optionTypes, values = { __proto__: null, ...data.optionValues };
@@ -58,7 +66,7 @@ export function systemBindings(L) {
     memoryUsage(a) { const m = globalThis.performance?.memory ?? performance.memory; const used = m?.usedJSHeapSize ?? 8e6, all = m?.totalJSHeapSize ?? 12e6; a[0] = all + 3e7; a[1] = all; a[2] = used; a[3] = 1e6; a[4] = 1e4; }, rss: () => (performance.memory?.totalJSHeapSize ?? 12e6) + 3e7, constrainedMemory: () => 0, availableMemory: () => 2 ** 32 - 1,
     cpuUsage(a) { const t = (performance.now() - started) * 1000; a[0] = Math.round(t * 0.9); a[1] = Math.round(t * 0.1); }, threadCpuUsage(a) { const t = (performance.now() - started) * 1000; a[0] = Math.round(t * 0.9); a[1] = Math.round(t * 0.1); }, resourceUsage(a) { a.fill(0); const t = (performance.now() - started) * 1000; a[0] = Math.round(t * 0.9); a[1] = Math.round(t * 0.1); a[2] = 40000; },
     reallyExit(c) { L.exit(c); }, _kill: (pid, sig) => L.kill(pid, sig), abort() { L.exit(0, SIG.SIGABRT); }, causeSegfault() { L.exit(0, SIG.SIGSEGV); },
-    dlopen: (m, file) => { throw L.unavailable(`process.dlopen (${file})`); }, execve: no('process.execve'),
+    dlopen: (m, file) => { if (!standIn(m, file)) throw L.unavailable(`process.dlopen (${file})`); }, execve: no('process.execve'),
     loadEnvFile(p = '.env') { let s; try { s = L.decodeUtf8(sys.readFile(p)); } catch (e) { throw plain(e, 'open', p); } const v = parseEnv(s); for (const k in v) if (!(k in L.process.env)) L.process.env[k] = v[k]; },
     _rawDebug: (s) => L.print(2, s + '\n'), _debugProcess: no('process._debugProcess'), _debugEnd: nop, _getActiveRequests: () => [...L.active].filter((x) => !(x instanceof HandleWrap)), _getActiveHandles: () => [...all()].filter((x) => x instanceof HandleWrap && x.hasRef()).map((x) => x[symbols.owner_symbol] ?? x), getActiveResourcesInfo: () => [...kinds(), ...Array(Math.max(0, L.timeoutInfo[0])).fill('Timeout'), ...Array(Math.max(0, L.immediateInfo[1])).fill('Immediate')],
     setEmitWarningSync: nop, resetStdioForTesting: nop, patchProcessObject });
@@ -225,7 +233,7 @@ export function systemBindings(L) {
       let list; if (t) { const l = typeof t[Symbol.iterator] === 'function' ? t : t.transfer; if (l !== undefined && typeof l?.[Symbol.iterator] !== 'function') throw L.error(TypeError, 'ERR_INVALID_ARG_TYPE', t.transfer === undefined ? 'Optional transferList argument must be an iterable' : 'Optional options.transfer argument must be an iterable'); let all_; try { all_ = l && [...l]; } catch { throw L.error(TypeError, 'ERR_INVALID_ARG_TYPE', typeof t[Symbol.iterator] === 'function' ? 'Optional transferList argument must be an iterable' : 'Optional options.transfer argument must be an iterable'); } list = all_ && nested(all_); }
       if (list?.includes(this)) throw cloneError('Transfer list contains source port'); if (HandleWrap.closed(this)) { pack(v, list); lists(list); return; } try { send(state(this), v, list); return true; } catch (e) { throw e instanceof L.browser.DOMException && !(L.perContext.DOMException && e instanceof L.perContext.DOMException) ? cloneError(e.message.replace(/^.*?: /, '')) : e; }
     },
-    start() { start(this); }, close(cb) { HandleWrap.prototype.close.call(this, cb); }, ref() { HandleWrap.prototype.ref.call(this); }, unref() { HandleWrap.prototype.unref.call(this); }, hasRef() { return HandleWrap.prototype.hasRef.call(this); },
+    start() { start(this); }, close(cb) { HandleWrap.prototype.close.call(this, cb); }, ref() { HandleWrap.prototype.ref.call(this); if (!HandleWrap.closed(this)) HandleWrap.begin(this); }, unref() { HandleWrap.prototype.unref.call(this); }, hasRef() { return HandleWrap.prototype.hasRef.call(this); },
   });
   bindings.messaging = () => ({ MessageChannel: class MessageChannel { constructor() { const [a, b] = channel_(); this.port1 = new MessagePortNode(...a); this.port2 = new MessagePortNode(...b); } }, MessagePort: MessagePortNode, get DOMException() { return L.perContext.DOMException; },
     broadcastChannel: (name) => new MessagePortNode(new L.browser.BroadcastChannel(`${host.scriptUrl} ${host.pid} ${name}`)), structuredClone(v, o) { const list = nested(o?.transfer); far = false; const d = pack(v, list), m = lists(list); try { return unpack(structuredCloneNow(d, { transfer: m })); } catch (e) { throw e instanceof L.browser.DOMException ? cloneError(e.message.replace(/^.*?: /, '')) : e; } },
@@ -282,7 +290,7 @@ export function systemBindings(L) {
   bindings.config = () => ({ ...V.config, fipsMode: false, getDefaultLocale: () => host.env.LC_ALL || 'en-US' });
   bindings.trace_events = () => ({ setTraceCategoryStateUpdateHandler: nop, trace: nop, isTraceCategoryEnabled: () => false, getCategoryEnabledBuffer: () => new Uint8Array(1), getEnabledCategories: nop, hasAgent: () => true, CategorySet: noClass('CategorySet', 'trace_events') });
   bindings.mksnapshot = () => ({ isBuildingSnapshotBuffer: new Uint8Array(1), setSerializeCallback: nop, setDeserializeCallback: nop, setDeserializeMainFunction: nop, runEmbedderPreload: nop, compileSerializeMain: nop, anonymousMainPath: '__node_anonymous_main' });
-  bindings.internal_only_v8 = () => ({ queryObjects: no('v8.queryObjects') }); bindings.wasi = () => cls(['WASI'], 'node:wasi');
+  bindings.internal_only_v8 = () => ({ queryObjects: no('v8.queryObjects') });
   bindings.permission = () => ({ has: () => true, drop: nop }); bindings.wasm_web_api = () => ({ setImplementation: nop });
   const channels = new Uint32Array(1024); let channel = 0; bindings.diagnostics_channel = () => ({ subscribers: channels, notifyChannelActive: nop, notifyChannelInactive: nop, linkNativeChannel: () => undefined }); void channel;
   bindings.report = () => { const o = {}; for (const k of ['Compact', 'ExcludeNetwork', 'ExcludeEnv', 'Directory', 'Filename', 'Signal', 'ReportOnFatalError', 'ReportOnSignal', 'ReportOnUncaughtException']) { let v = k === 'Directory' || k === 'Filename' ? '' : k === 'Signal' ? 'SIGUSR2' : false; const g = k.startsWith('Report') ? 'should' + k : 'get' + k; o[g] = () => v; o['set' + k] = (x) => { v = x; }; } return { ...o, writeReport: no('process.report.writeReport'), getReport() {      // what programs look for in it: which Node, which Linux, which C library

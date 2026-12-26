@@ -1,6 +1,7 @@
 // How Linux finds and starts a program: PATH, the marks, `#!`, and `env`, which only passes on.
 import { Errno, fail } from './memory.js';
 import { toText, S_IFMT, S_IFREG } from './files.js';
+import { WASM, esbuildVersion } from './machine.js';
 
 export const MARK = '\x7fnode-in-a-tab ';                // what stands in /usr/bin/node and the others that are built in
 // Commands that come out of an archive, each with the package it is in and its file there
@@ -42,6 +43,9 @@ export function resolve(sys, file, args, env, from, depth = 0, own = false) {
     const [, by, rest] = /^#!\s*(\S*)\s*(.*?)\s*$/.exec(head);
     return resolve(sys, by, [by, ...(rest ? [rest] : []), shown, ...args.slice(1)], env, from, depth + 1);
   }
-  if (b[0] === 0x7f || b.subarray(0, n).includes(0)) fail('ENOEXEC');      // machine code
+  if (b[0] === 0x7f || b.subarray(0, n).includes(0)) {                   // machine code
+    const version = esbuildVersion(sys, from(path)); if (!version) fail('ENOEXEC');
+    return { kind: 'node', exe: '/usr/bin/node', args: ['node', WASM, version, ...args.slice(1)], env, pack: 'npm' };
+  }
   return resolve(sys, '/bin/sh', ['sh', shown, ...args.slice(1)], env, from, depth + 1);
 }

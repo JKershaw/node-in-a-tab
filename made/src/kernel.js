@@ -3,6 +3,7 @@ import { createMemory, Errno, fail, SLOTS, SLOT0, SLOT_SIZE, S_CWD } from './mem
 import { makeSystem, AGAIN, toText, toBytes, S_IFMT, S_IFDIR } from './files.js';
 import { SIG, IGNORED } from './signals.js';
 import { resolve, MARK, PACKED } from './exec.js';
+import { WASM, SCRIPT, NPM } from './machine.js';
 import { makePorts } from './ports.js';
 import { makePages } from './pages.js';
 import { makeSaving } from './save.js';
@@ -43,6 +44,7 @@ async function begin({ name, key, origins, relay }) {
   for (const x of ['node', 'env', 'open', 'ps', ...Object.keys(PACKED)]) put('/usr/bin/' + x, MARK + x + '\n');
   sys.link('/usr/bin/open', '/usr/bin/xdg-open'); sys.mkdir('/usr/local/bin', 0o755); for (const x of ['node', ...Object.keys(PACKED)]) sys.symlink('../../bin/' + x, '/usr/local/bin/' + x); put('/bin/sh', MARK + 'sh\n');      // node is in /usr/local/bin as well, where many look for it
   for (const x of ['echo', 'pwd', 'ls', 'cat', 'mkdir', 'rm', 'cp', 'mv']) put('/bin/' + x, `#!/bin/sh\n${x} "$@"\n`);     // what sh has built in, for programs that start it by name
+  sys.mkdirs(parentOf(WASM), 0o755); sys.writeFile(WASM, toBytes(SCRIPT));
   sys.writeFile('/etc/passwd', toBytes(`${name}:x:1000:1000::${home}:/bin/sh\n`));
   sys.writeFile('/etc/group', toBytes(`${name}:x:1000:\n`));
   base = { HOME: home, PATH: '/usr/local/bin:/usr/bin:/bin', USER: name, TERM: 'xterm-256color', LANG: 'en_US.UTF-8' };
@@ -55,12 +57,14 @@ async function begin({ name, key, origins, relay }) {
 function unpack(name) {
   if (!packs.has(name)) packs.set(name, (async () => {
     const b = new Uint8Array(await new Response((await get(`${name}.tgz`)).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()), root = `/usr/lib/node_modules/${name}/`, made = new Set();
-    const word = (at, n) => { let e = at; while (e < at + n && b[e]) e++; return toText(b.subarray(at, e)); }; let long, n = 0;
+    const word = (at, n) => { let e = at; while (e < at + n && b[e]) e++; return toText(b.subarray(at, e)); }; let long, n = 0, changed = 0;
+    const change = (file, content) => { const [from, to] = NPM[file], s = toText(content); if (!s.includes(from)) throw new Error(`${file} of npm is not as src/machine.js knows it`); changed++; return toBytes(s.replace(from, () => to)); };
     for (let at = 0; at + 512 <= b.length && b[at];) {
-      const size = parseInt(word(at + 124, 12), 8) || 0, type = String.fromCharCode(b[at + 156] || 48), before = word(at + 345, 155), name = long ?? (before ? before + '/' : '') + word(at, 100), content = b.subarray(at + 512, at + 512 + size); long = undefined;
-      if (type === 'x') long = /\d+ path=(.*)\n/.exec(toText(content))?.[1]; else if (type === '0') { const p = root + name.replace(/^[^/]*\//, ''), d = parentOf(p); if (!made.has(d)) { sys.mkdirs(d, 0o755); made.add(d); } sys.writeFile(p, content, { mode: parseInt(word(at + 100, 8), 8) & 0o777 | 0o644 }); }
+      const size = parseInt(word(at + 124, 12), 8) || 0, type = String.fromCharCode(b[at + 156] || 48), before = word(at + 345, 155), entry = long ?? (before ? before + '/' : '') + word(at, 100), content = b.subarray(at + 512, at + 512 + size); long = undefined;
+      if (type === 'x') long = /\d+ path=(.*)\n/.exec(toText(content))?.[1]; else if (type === '0') { const file = entry.replace(/^[^/]*\//, ''), p = root + file, d = parentOf(p); if (!made.has(d)) { sys.mkdirs(d, 0o755); made.add(d); } sys.writeFile(p, name === 'npm' && NPM[file] ? change(file, content) : content, { mode: parseInt(word(at + 100, 8), 8) & 0o777 | 0o644 }); }
       at += 512 + Math.ceil(size / 512) * 512; if (++n % 100 === 0) await new Promise((ok) => { setTimeout(ok); });     // others want to be answered meanwhile
     }
+    if (name === 'npm' && changed !== Object.keys(NPM).length) throw new Error('npm lacks a file that src/machine.js changes');
     for (const [x, [from, file]] of Object.entries(PACKED)) if (from === name) { sys.chmod(root + file, 0o755); if (toText(sys.readFile('/usr/bin/' + x)).startsWith(MARK)) { sys.unlink('/usr/bin/' + x); sys.symlink(`../lib/node_modules/${name}/${file}`, '/usr/bin/' + x); } }
   })().catch((e) => { packs.delete(name); throw e; }));
   return packs.get(name);
@@ -118,13 +122,13 @@ function thread(by, { number, spec, port }) {
   p.worker.onerror = (e) => { e.preventDefault?.(); if (!p.ended) { console.error('Node in a tab, a thread:', e.message); end(p, 1, 0); } };
   p.worker.postMessage({ run: { slot, pid, process: main.pid, ppid: main.parent, kind: 'node', exe: '/usr/bin/node', args: ['node'], umask: 0o22, thread: number, port, ...spec }, ...given }, port ? [port] : []);
 }
-const listenTo = (p) => { p.worker.onmessage = ({ data: x }) => { if (p.ended) return; if (x.thread) thread(p, x.thread); else if (x.stop) for (const t of programs.values()) if (t.by === p && t.number === x.stop) end(t, 1, 0); }; };
+const listenTo = (p) => { p.worker.onmessage = ({ data: x }) => { if (p.ended) return; if (x.thread) thread(p, x.thread); else if (x.asks) { p.asks = x.asks; p.asks.onmessage = ({ data, ports: [reply] }) => tell({ relayAsks: true, question: data.question }, [reply]); } else if (x.stop) for (const t of programs.values()) if (t.by === p && t.number === x.stop) end(t, 1, 0); }; };
 
 function end(p, code, signal) {
   if (p.ended) return; p.ended = true;
   for (const t of [...programs.values()]) if (t.by === p) end(t, 1, 0);
   m.markEnded(p.slot);                                      // from here on it changes nothing
-  p.worker.terminate(); ports.ended(p);
+  p.worker.terminate(); ports.ended(p); p.asks?.close();
   sys.closeSlot(p.slot); sys.freeSlot(p.slot); bySlot[p.slot] = undefined; programs.delete(p.pid);
   if (p.main) { if (!p.by.ended) try { m.post(p.by.slot, { t: 'threadExit', number: p.number, code }); } catch { /* no room for it at all */ } return; }
   const parent = programs.get(p.heir ?? p.parent);

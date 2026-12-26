@@ -1,0 +1,343 @@
+[
+  {
+    "number": 1,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/network.md",
+        "line": "`module` is the full address of a JavaScript module that exports `connect(host)`. The worker of the program loads it when it needs it for the first time. `connect` gives a promise of `{ readable, writable }`, two web streams of `Uint8Array`, with what is inside the encryption. The encryption and the way to the host are the business of that module, and [Through a relay](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/through-a-relay.md) says how to do them. None of it is in here."
+      }
+    ],
+    "text": "The pages don't say it: In the program's worker `WebSocket` and `fetch` are Node's own, and can't get out of the page. Where does the module run? The builder chose: In a small worker of its own, which the program's worker starts with the first connection. There it has everything that the browser gives. It can't see the program's variables.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "dropped",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "In the program's worker `WebSocket` and `fetch` are Node's own, and can't get out of the page. Where does the module run?"
+  },
+  {
+    "number": 2,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/network.md",
+        "line": "`module` is the full address of a JavaScript module that exports `connect(host)`. The worker of the program loads it when it needs it for the first time. `connect` gives a promise of `{ readable, writable }`, two web streams of `Uint8Array`, with what is inside the encryption. The encryption and the way to the host are the business of that module, and [Through a relay](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/through-a-relay.md) says how to do them. None of it is in here."
+      }
+    ],
+    "text": "The pages don't say it: Programs live at another address than the page. May they load a module that lies beside the page? The builder chose: Only if its server sends `Access-Control-Allow-Origin`. `serve.js` does so now, for all its files. With another server that doesn't, the program's error says what is missing.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "dropped",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "Programs live at another address than the page. May they load a module that lies beside the page?"
+  },
+  {
+    "number": 3,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/network.md",
+        "line": "When one side is slow, the other waits. When the program closes its connection, both streams are closed, and when `readable` ends, the program sees the end."
+      }
+    ],
+    "text": "The pages don't say it: What becomes of bytes that are still on their way when a program hangs up and has nothing else to do? The builder chose: They go out first, and the program stays alive until then, but no longer than 3 seconds in which nothing moves. After `process.exit()` or a signal they are lost.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What becomes of bytes that are still on their way when a program hangs up and has nothing else to do?"
+  },
+  {
+    "number": 4,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/network.md",
+        "line": "If `connect` or a stream fails, the program's socket gets that error, with its message and its `code`, or `ECONNREFUSED` if it has none. So it does if the module can't be loaded."
+      }
+    ],
+    "text": "The pages don't say it: Does the error come before or after what had arrived until then? The builder chose: After it. A program that isn't reading hears of the error when it writes. The numbers that browser errors have as their code don't count as one.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "Does the error come before or after what had arrived until then?"
+  },
+  {
+    "number": 5,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/network.md",
+        "line": "**Through a relay.** Whoever uses this can name hosts that refuse web pages, in `relay`, as `{ hosts, module }`. An encrypted connection to one of these on port 443 doesn't become a request of the browser. Its bytes go both ways as they are, and nothing here reads them, so all works that works over TLS, also `Set-Cookie`, redirects and `git push`."
+      }
+    ],
+    "text": "The pages don't say it: What if a program names another `servername` than the host that it connects to? The builder chose: It fails with `ERR_TLS_CERT_ALTNAME_INVALID`, because the module is told only the host, and can have examined only that one.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "dropped",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What if a program names another `servername` than the host that it connects to?"
+  },
+  {
+    "number": 6,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/calls.md",
+        "line": null
+      }
+    ],
+    "text": "The pages don't say it: What if `relay` names hosts and no module? The builder chose: `start` works, and each encrypted connection to one of these hosts fails with `ECONNREFUSED` and says that the module is missing.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What if `relay` names hosts and no module?"
+  },
+  {
+    "number": 7,
+    "kind": "packs",
+    "about": [
+      {
+        "page": "node-in-a-tab.md",
+        "line": null
+      }
+    ],
+    "text": "It was made with Node and Storage. Keep it like that?",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep it like that",
+        "does": "keep",
+        "changes": [
+          {
+            "page": "node-in-a-tab.md",
+            "old": null,
+            "new": "Made with [Node](packs/node.md) and [Storage](packs/storage.md)."
+          }
+        ]
+      },
+      {
+        "letter": "b",
+        "text": "No, the next builder may choose again",
+        "does": "nothing"
+      }
+    ],
+    "state": "dropped",
+    "answer": null,
+    "job": null,
+    "packs": {
+      "node-in-a-tab": [
+        "node",
+        "storage"
+      ]
+    }
+  },
+  {
+    "number": 8,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/layer.md",
+        "line": null
+      }
+    ],
+    "text": "The pages don't say it: Where is the version for the browser of esbuild, rollup or lightningcss put, in npm's cache? The builder chose: In a folder of its own there, ~/.npm/_wasm/NAME@VERSION (or below npm_config_cache). The first start fetches it with npm, so npm's settings for the registry count.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "Where is the version for the browser of esbuild, rollup or lightningcss put, in npm's cache?"
+  },
+  {
+    "number": 9,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/layer.md",
+        "line": null
+      }
+    ],
+    "text": "The pages don't say it: Does npm take packages for wasm32 when somebody names a processor with --cpu? The builder chose: No. Then it does what was asked, as npm does.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "Does npm take packages for wasm32 when somebody names a processor with --cpu?"
+  },
+  {
+    "number": 10,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/network.md",
+        "line": null
+      }
+    ],
+    "text": "The pages don't say it: What does ask() do when start was given no relay.answer? The builder chose: It fails with the message \"start was given no relay.answer\".",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What does ask() do when start was given no relay.answer?"
+  },
+  {
+    "number": 11,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/network.md",
+        "line": null
+      }
+    ],
+    "text": "The pages don't say it: When is the file of NODE_EXTRA_CA_CERTS read, and what if it can't be? The builder chose: The name is the one the program started with. The file is read once, at the first connection through the relay. If it can't be read, certificates is null and nothing is printed.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "When is the file of NODE_EXTRA_CA_CERTS read, and what if it can't be?"
+  }
+]

@@ -313,6 +313,15 @@ export function makeSystem(sab, me, pid, dead) {
   const random = globalThis.crypto?.getRandomValues.bind(globalThis.crypto);
   function endless(n, to, off, len) { const d = m.I[n + N_DEV]; if (d === DEV_ZERO) { to.fill(0, off, off + len); return len; } if (d !== DEV_RANDOM) return 0; for (let i = 0; i < len; i += 65536) { const b = new Uint8Array(Math.min(65536, len - i)); random(b); to.set(b, off + i); } return len; }
   sys.seek = (fd, pos) => tx(() => setPos(file(fd), pos));
+  // For node:wasi: where the next read begins, the two flags that can be set later, and whether reading or writing would wait. If it would,
+  // the bell rings as soon as it wouldn't any more.
+  sys.tell = (fd) => tx(() => getPos(file(fd)));
+  sys.setFlags = (fd, flags) => tx(() => { const f = file(fd); set(f + F_FLAGS, (m.I[f + F_FLAGS] & ~(O_APPEND | O_NONBLOCK)) | (flags & (O_APPEND | O_NONBLOCK))); });
+  sys.ready = (fd, write) => tx(() => {
+    const f = file(fd), I = m.I, k = I[f + F_TYPE], n = I[f + F_OBJ]; if (k === T_FILE) return true;
+    const p = k === T_TTY ? I[n + (write ? Y_OUT : Y_IN)] : write ? I[f + F_OBJ2] : n; if (!p) return true;
+    const ok = write ? I[p + P_LEN] < PIPE_SIZE - 4096 || !I[p + P_READERS] : I[p + P_LEN] > 0 || I[p + P_EOF] > 0 || !I[p + P_WRITERS] || !!I[p + P_RESET]; if (!ok) waitFor(p + (write ? P_WWAIT : P_RWAIT)); return ok;
+  });
 
   // ---- Pipes: a ring of 64 KB, which comes with the first byte
   function newPipe() { const p = alloc(120); m.I.fill(0, p + 2, p + 32); return p; }

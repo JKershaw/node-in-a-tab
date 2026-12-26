@@ -1,4 +1,17 @@
+Start: npm install && npm run build && node serve.js
+Packs: node, storage
+
 # Notes for whoever comes next
+
+## Begun for version 6 (26 December 2026)
+
+- **`node:wasi`** is `src/layer/wasi.js`. Compared with real Node 22 by a C program and two threads on shared memory. `proc_exit` without `returnOnExit`, in a thread, ends only the thread.
+- **Tools in machine code** are in `src/machine.js`: esbuild is started as `esbuild-wasm` (`exec.js`), rollup and lightningcss are swapped at `process.dlopen`. Two files of npm are changed as it is unpacked; a new npm has to still have those lines.
+- **Open: esbuild's `serve`.** `esbuild-wasm` refuses it. It would take a server of our own that speaks esbuild's protocol.
+- **`esbuild-wasm` loses what goes into a file**, also on real Node. The starter makes `process.stdout` first, which prevents it.
+- **`port.ref()`** without a listener keeps a program alive. emnapi (rolldown) counts on it.
+- **A relay's `ask()`** goes from the module's worker over a port through the kernel to the page, so a sleeping program doesn't hold it up.
+- **Trying here:** `npm test` stops at two checks of `lines.cjs` where `/tmp` can't be written, so run the other files one by one.
 
 Node in a tab, versions 1 to 5: programs, the kernel, the files and terminals; then ports and the pages that programs serve; then the web and npm; then everything that Harbour OS stands on; and now Claude Code, all of `crypto`, and a page that outlives its programs when they use up the memory. Version 6 is next. What Harbour OS itself needed, and the trial with Claude Code, are in its `runtime/`.
 
@@ -8,6 +21,7 @@ Node in a tab, versions 1 to 5: programs, the kernel, the files and terminals; t
     node test/version4.cjs 'fork'    # only the checks for version 4 with that in their name (version5.cjs: those for version 5)
     node test/save.mjs 5             # thousands of random changes, saved and brought back. The number is the seed
     node test/pages.cjs 'cookies'    # only the checks for versions 2 and 3 with that in their name (lines.cjs: those for version 1)
+    node test/relay.cjs 'fails'      # only the checks for the relay with that in their name. It brings a stand-in for the relay and for GitHub
     npm run node-tests               # Node's own tests (NODE_SOURCE, ONLY, FAILED, AT_ONCE, TEST_SECONDS, CPUS): node-tests.txt and .json
     npm run measure                  # the numbers that the pages name: measured.txt, and those of a home folder of 200 MB
     node tools/stress.cjs 40         # many programs at once, some ended in the middle
@@ -35,6 +49,7 @@ The tests need `playwright`, which the project doesn't bring, and those for vers
 | `src/layer/crypto.js`, `src/layer/openssl.js` | Everything in `crypto` but the usual hashes: what Node's C++ does with OpenSSL, and how OpenSSL is called |
 | `src/layer/core.js` | The loop, errors, and the objects Node calls handles and requests |
 | `src/layer/*.js` | The bindings: `fs`, `streams` (pipes, terminals, child processes, signals), `net` (connections, named pipes, names, the HTTP parser), `outside` (the web, and `tls`), `zlib`, `values` (buffers, text, URL, hashes), `code` (compiling, modules, stacks), `esm`, `serdes`, `brotli`, `zone` (`TZ`), `github`, `system` (all others, with messages and threads) |
+| `src/layer/relay.js` | What goes through a relay: from a program's connection to the streams of the module that whoever uses this brings, and back |
 | `src/layer/boot.js` | The order in which Node starts its library, the options, and which main script runs |
 | `src/from-node.json` | The numbers and names that Node's C++ gives its library, asked of the real 24.24.0 by `tools/ask-node.cjs` |
 | `src/start.json` | Which files of the library are in the first part (`tools/start-list.cjs` asks a running program) |
@@ -93,9 +108,24 @@ The kernel takes the lock, marks the slot as ended, and lets go. After that the 
 - **A port has a letterbox in shared memory** (`sys.box`), so that a thread that sleeps, or never goes back to the browser, can take a message with `receiveMessageOnPort`. `module.register` and many packages count on that. What only the browser can hand on (shared memory, other ports, compiled WebAssembly, large transfers) goes through a port of the browser, and a letter says when its turn is. Such a message can't be taken asleep.
 - **`fork`**: the messages go through the pipe, as in Node. A handle goes through the kernel before the message that belongs to it, with the name of its sender. Whoever reads looks into its mailbox once more, so the handle is always there before its message. Without both, connections were mixed up between children. Two programs that listen on one port take turns.
 
+## Through a relay
+
+`src/layer/relay.js`. When the handshake begins on a connection to port 443 of a host in `relay.hosts`, `outside.js` hands the connection over, and nothing reads it as HTTP any more. Without encryption, on another port or to another host it never gets there.
+
+- **The module has a worker of its own**, which the program's worker starts with the first connection. In the program's own one `WebSocket`, `fetch` and the timers are Node's, and Node's `WebSocket` goes out through this very layer, which can't do that. So a module loaded there couldn't reach a relay. A thread has a module of its own as well.
+- **The module's server has to allow other origins** (`Access-Control-Allow-Origin`), because programs live at the address `0--NAME.…`, not at the page's. Without it the connection fails with `ECONNREFUSED`, and the message says so. `serve.js` sends that header.
+- `secureConnect` comes when `connect` has given its streams. So an error in there comes before it, as with a handshake that fails. The three seconds of silence don't count here.
+- **256 KB may be on their way in each direction.** Each side tells the other what it has got rid of (`took`, `got`), and only then does more come.
+- `end()` closes `writable`, and `readable` goes on. When the program has closed its connection, `writable` is closed after what was written before, and then `readable` is cancelled.
+- A program that hangs up and has nothing else to do stays alive until all of it is out, but no longer than 3 seconds in which nothing moves. After `process.exit()` or a signal, what is still on its way is lost.
+- What came before an error is read first. A program that isn't reading hears of the error when it writes.
+- `connect` is told the host and not the `servername`. So the certificate that a program sees names the host, and another `servername` fails with `ERR_TLS_CERT_ALTNAME_INVALID`.
+- What the module does wrong beside its connections goes to the console of the browser, and doesn't end the program.
+- Tried with a stand-in that passes bytes through a WebSocket: to a real `git http-backend` (clone, commit, push), and to the real npm registry (`npm install express`, 3.8 s). The real github.com couldn't be reached from there, and no module with rustls was there to be tried.
+
 ## `git` and GitHub
 
-github.com refuses web pages, and there is no relay. So `src/layer/github.js` answers what `git` asks it for out of `api.github.com` and `raw.githubusercontent.com`, and only then. It puts commits, tags, folders and files together again and compares each SHA-1. GitHub leaves out the time zone of a commit, so it tries them all.
+github.com refuses web pages. If it is on the list of a relay, `git` speaks with it as anywhere, and none of the following is used. Without one, `src/layer/github.js` answers what `git` asks it for out of `api.github.com` and `raw.githubusercontent.com`, and only then. It puts commits, tags, folders and files together again and compares each SHA-1. GitHub leaves out the time zone of a commit, so it tries them all.
 
 - Without a token GitHub answers 60 times an hour. **A clone takes three**: the project, its newest commits, and the tree of the newest. The files don't count. It gets the main branch, or the one that `-b` names, and says how to get others. `git fetch origin NAME` takes 3, `git fetch` 2 and 2 for each branch, `git pull` 1 if nothing is new. `--depth` gives up to 50 commits.
 - **What is wanted stands only in the line that was typed** (`wishOf`): git asks a server for all its branches in the same way each time. Whoever isn't `git` gets up to 5 as before.
@@ -164,9 +194,9 @@ Four, each with its reason in `tools/rules.mjs`: every `await` puts back the con
 
 ## Packs
 
-[Node](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/node.md), and for the page for trying [Quiet tool](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/quiet-tool.md) with its fonts, [Phone](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/phone.md), [Static page](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/static-page.md) and [Plain words](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/plain-words.md). [Building agent](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/building-agent.md) for the way of working. [Reading from GitHub](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/reading-from-github.md) for `git`, and [Storage](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/storage.md) for saving. Through a relay waits for its owner.
+[Node](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/node.md), and for the page for trying [Quiet tool](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/quiet-tool.md) with its fonts, [Phone](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/phone.md), [Static page](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/static-page.md) and [Plain words](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/plain-words.md). [Building agent](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/building-agent.md) for the way of working. [Reading from GitHub](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/reading-from-github.md) for `git`, and [Storage](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/storage.md) for saving. [Through a relay](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/through-a-relay.md) is for whoever writes the module of a relay. None of it is in here.
 
-From npm, all MIT: `esbuild` and `acorn` to build with, `@noble/hashes` (hashes), `pako` (zlib), `cjs-module-lexer` (names that a CommonJS file exports), `@xterm/xterm` with `addon-fit` (only the page for trying). Not from npm: Brotli (MIT), OpenSSL (Apache 2.0, and a part of Node), CPython (Python's own licence, as free as MIT).
+From npm, all MIT: `esbuild-wasm` and `acorn` to build with (not `esbuild`: that is machine code, and its install script ended the start inside Harbour OS with `ENOEXEC`), `@noble/hashes` (hashes), `pako` (zlib), `cjs-module-lexer` (names that a CommonJS file exports), `@xterm/xterm` with `addon-fit` (only the page for trying). Not from npm: Brotli (MIT), OpenSSL (Apache 2.0, and a part of Node), CPython (Python's own licence, as free as MIT).
 
 ## What the pages left open, and what was decided
 
@@ -184,7 +214,7 @@ From npm, all MIT: `esbuild` and `acorn` to build with, `@noble/hashes` (hashes)
 - **`Accept-Encoding`** isn't sent to programs, because the browser unpacks nothing that comes from a service worker. If one packs its answer all the same, the service worker unpacks it (gzip, deflate, and Brotli where the browser can). Such a page doesn't get our script.
 - **A page's own service worker** can't be registered: there is room for one, and it is ours. `register` fails with `NotSupportedError`.
 - **A connection to the outside on which nothing is said** for 3 seconds fails, and names host and port. Else a database client would wait for ever.
-- **`relay`** is accepted, and a host on its list fails by name.
+- **`relay`**: large and small letters in `hosts` don't matter. With hosts and no `module`, `start` works, and a connection to one of them fails and says so. More under "Through a relay".
 - **`process.report.getReport()`** gives the part that programs look at: versions, Linux, the C library. npm needs it. `writeReport` fails by name.
 - **`save({ without })` and `restore(pieces, { without })`** take names in the home folder that are left out. Harbour OS needs it for `.harbour-os`. calls.md doesn't have it.
 - **After `ask()`** `ended` waits for everything that the program had started, and each gets `SIGTERM` once: npm and bash pass it on, and a second one would end programs that listen with `once`. For 5 seconds a `SIGKILL` from inside waits, too, because Harbour's bash insists after 2.5. `runtime.md` of Harbour OS wants the first two, calls.md is silent.
@@ -237,7 +267,7 @@ The builder kept the whole list, which wasn't kept here. The ones that matter:
 
 - "When memory is used up, everything goes on" holds for files and buffers. When a program fills JavaScript's own memory, all programs end and only the page goes on.
 - Claude Code was tried with a stand-in and a made-up key, and never with the real service.
-- The relay waits for its owner, as the pages say.
+- "All works that works over TLS" through a relay: not HTTP/2, and not a certificate of the program's own, which fails by name.
 - Saving after a small change takes 0.3 to 0.9 ms in a home folder of 200 MB and 0.2 to 0.4 ms in an empty one. That is as good as no longer, and by the clock it is a little longer.
 - Express in 10 seconds: 8 to 10.6 seconds the first time in a browser here, and 3 to 6 after that. The registry needed 0.15 s for each answer, and npm asks for only three packages at a time with four processors.
 - The very first read in a new program takes 0.08 ms and more, because nothing is compiled yet.

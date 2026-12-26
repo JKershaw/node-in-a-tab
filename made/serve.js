@@ -6,7 +6,8 @@ import path from 'node:path';
 
 const dist = path.join(import.meta.dirname, 'dist'), port = Number(process.env.PORT || 3000);
 const types = { '.js': 'text/javascript; charset=utf-8', '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.wasm': 'application/wasm', '.bin': 'application/octet-stream', '.txt': 'text/plain; charset=utf-8' };
-const isolated = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless' }, framed = { ...isolated, 'Cross-Origin-Resource-Policy': 'cross-origin' };
+// Programs live at an address of their own, and the module of a relay that lies in dist/ is loaded from there. So it has to be allowed
+const isolated = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'credentialless', 'Access-Control-Allow-Origin': '*' }, framed = { ...isolated, 'Cross-Origin-Resource-Policy': 'cross-origin' };
 const server = http.createServer((q, s) => {
   const ofPort = /^\d+--[^.]+\.localhost(:\d+)?$/i.test(q.headers.host ?? ''), extra = ofPort ? framed : isolated;
   let p; try { p = path.normalize(decodeURIComponent(new URL(q.url, 'http://x').pathname)); } catch { s.writeHead(400, extra); return s.end(); }

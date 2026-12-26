@@ -1,6 +1,6 @@
 // Builds dist/ out of src/, page/ and Node's own library: npm run build
 // The library is in vendor/, or in the source of Node 24.24.0 that NODE_SOURCE names. Then vendor/ is filled from there.
-import * as esbuild from 'esbuild';
+import * as esbuild from 'esbuild-wasm';                     // not esbuild: that is machine code, and this has to be built inside Harbour OS too
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';

@@ -9,7 +9,7 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "start": "node serve.js",
-    "test": "node test/files.mjs && node test/save.mjs && node test/github.mjs && node test/lines.cjs && node test/pages.cjs && node test/version4.cjs && node test/version5.cjs",
+    "test": "node test/files.mjs && node test/save.mjs && node test/github.mjs && node test/lines.cjs && node test/pages.cjs && node test/version4.cjs && node test/version5.cjs && node test/relay.cjs",
     "node-tests": "node tools/node-tests.cjs",
     "measure": "node tools/measure.cjs && node tools/measure-home.cjs"
   },
@@ -19,7 +19,7 @@
     "@xterm/xterm": "5.5.0",
     "acorn": "8.15.0",
     "cjs-module-lexer": "2.1.0",
-    "esbuild": "0.25.9",
+    "esbuild-wasm": "0.25.9",
     "pako": "2.1.0"
   }
 }

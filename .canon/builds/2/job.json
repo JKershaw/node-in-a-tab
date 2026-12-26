@@ -1,0 +1,38 @@
+{
+  "number": 2,
+  "kind": "build",
+  "part": "node-in-a-tab",
+  "worker": "a command of your own",
+  "model": null,
+  "started": "2026-12-26T17:31:37.881Z",
+  "ended": "2026-12-26T17:59:15.004Z",
+  "state": "done",
+  "why": null,
+  "cost": 5.308503,
+  "dollars": 8,
+  "minutes": 60,
+  "from": 1,
+  "made_from": {
+    "node-in-a-tab.md": "489249eecd6f1b90ad5fd126af9d1b673c2c37343307ca0ceea1d82a989b58dd",
+    "node-in-a-tab/calls.md": "8c5615d9dc5bde8a7278267a3e0305fa7fde4692b421ee827d05869a9cfb1acc",
+    "node-in-a-tab/layer.md": "195336caaa26574221abbb4115eae1bbce6986a52614d48b25408d955decbcfa",
+    "node-in-a-tab/kernel.md": "df40b176712d2a92debe894dd269e4cf2dad90dd0d66044ec83b3513a0c8dfb9",
+    "node-in-a-tab/files.md": "05543fd8979956e05c5b5000493ce501adf204c281e150af7edb7091cb63c976",
+    "node-in-a-tab/pages.md": "17d976694a2631e121f0950075581a57f56e80e6d22a084268b73136f62f5e3e",
+    "node-in-a-tab/network.md": "8f3b101ab6cef9eb28858100c3c0c3fec4eb653d4b75233cca79fd4af69e836d",
+    "packs/node.md": "6392431e02a850816a5ec7773533c27b9da2ad2252703e9ea5ac3a9854bcd635",
+    "packs/storage.md": "44d766684965db135e2c0ad687b3b3814a05aeff55858ac6f79ea33bf3761d2f"
+  },
+  "in_use": false,
+  "packs": [
+    {
+      "name": "node",
+      "chosen": true
+    },
+    {
+      "name": "storage",
+      "chosen": true
+    }
+  ],
+  "was_in_use": "2026-12-26T18:24:40.200Z"
+}

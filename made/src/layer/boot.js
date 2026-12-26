@@ -7,6 +7,7 @@ import { codeBindings } from './code.js';
 import { serdesBinding } from './serdes.js';
 import { systemBindings } from './system.js';
 import { zlibBinding } from './zlib.js';
+import { wasiBinding } from './wasi.js';
 import { makeZone } from './zone.js';
 
 // The part that is the same for every program, done ahead of time
@@ -14,7 +15,7 @@ export function prepare({ sys, data, lib, scriptUrl, thread }) {
   const host = { lib, scriptUrl, env: {}, argv: [], execArgv: [], pid: 0, ppid: 0, execPath: '/usr/bin/node', thread, post: self.postMessage.bind(self) };
   if (thread) { Object.assign(host, { pid: thread.process, ppid: thread.ppid, execPath: thread.exe, argv: [thread.exe], execArgv: thread.execArgv ?? [] }); Object.assign(host.env, thread.env); }
   const L = makeCore({ sys, data, host });
-  L.setZone = makeZone(L); valueBindings(L); codeBindings(L); systemBindings(L); serdesBinding(L); zlibBinding(L); fsBindings(L); streamBindings(L);
+  L.setZone = makeZone(L); valueBindings(L); codeBindings(L); systemBindings(L); serdesBinding(L); zlibBinding(L); fsBindings(L); streamBindings(L); L.bindings.wasi = () => wasiBinding(L);
 
   // What a binding doesn't have: a class or a number is simply missing, a function says its name when it is called
   const ready = new Map();
@@ -70,6 +71,7 @@ function runThread({ L, main, process }, spec, data) {
   L.sys.umask = spec.umask; L.setOptions(spec.options);
   if (spec.options['--stack-trace-limit'] !== undefined) Error.stackTraceLimit = spec.options['--stack-trace-limit'];
   L.nameFrames(); L.rememberProxies(); L.watchFunction(); clean(L, data); if (L.host.env.TZ) L.setZone(L.host.env.TZ); if (!spec.options['--expose-gc']) delete globalThis.gc; else L.hide(globalThis, 'gc', function gc() {});
+  L.extraCerts = L.host.env.NODE_EXTRA_CA_CERTS;
   endWith(L, process); L.guard(() => { L.pushIds(1, 0); L.resources[0] = {}; main('internal/main/worker_thread'); L.popIds(); }); L.ran();
 }
 // What a program ends with when nothing is left to do
@@ -86,6 +88,7 @@ export function run({ L, host, main, process }, spec, data) {
   // --env-file: the first one that names a variable wins, and what is there already wins over all of them
   let fromEnv = { given: {} }; const early = L.parseOptions(rest).given ?? {};
   for (const [option, must] of [['--env-file', true], ['--env-file-if-exists', false]]) for (const f of early[option] ?? []) { let s; try { s = L.decodeUtf8(sys.readFile(f)); } catch { if (must) say(`${argv0}: ${f}: not found\n`, 9); L.print(2, `${f} not found. Continuing without it.\n`); continue; } const v = L.parseEnv(s); for (const k in v) if (!(k in host.env)) host.env[k] = v[k]; }
+  L.extraCerts = host.env.NODE_EXTRA_CA_CERTS;              // as it is now: a program that changes it changes nothing for itself
   if (host.env.NODE_OPTIONS) { const w = L.splitEnv(host.env.NODE_OPTIONS); if (w.error) say(`${argv0}: ${w.error}\n`, 9); fromEnv = L.parseOptions(w.words, true); if (fromEnv.error) say(`${argv0}: ${fromEnv.error}\n`, 9); }
   const o = L.parseOptions(rest); if (o.error) say(`${argv0}: ${o.error}\n`, 9);
   const given = { ...fromEnv.given, ...o.given }; for (const k in fromEnv.given) if (Array.isArray(given[k]) && o.given[k]) given[k] = [...fromEnv.given[k], ...o.given[k]];

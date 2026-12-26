@@ -4,6 +4,7 @@
 import { AGAIN } from '../files.js';
 import { makeReader, header, writeHead } from '../http.js';
 import { makeGithub, wishOf } from './github.js';
+import { makeRelay } from './relay.js';
 
 // What a web page may not send (the Fetch standard), and what the browser sends itself
 const NOT_OURS = /^(accept-charset|accept-encoding|access-control-.*|connection|content-length|cookie2?|date|dnt|expect|host|keep-alive|origin|permissions-policy|referer|set-cookie|te|trailer|transfer-encoding|upgrade|via|user-agent|proxy-.*|sec-.*)$/i;
@@ -17,17 +18,21 @@ export function outsideBindings(L) {
   const wires = new WeakMap(), secured = new WeakSet(), refuses = new Set([REGISTRY]);       // hosts that are known to refuse what the browser has to ask for first
   const why = (code, w, words) => { const e = new Error(code === 'ENOTFOUND' ? `getaddrinfo ENOTFOUND ${w.host}` : `connect ${code} ${w.host}:${w.port}: ${words}`); e.errno = code === 'ENOTFOUND' ? uv.EAI_NONAME : uv[code]; e.code = code; e.syscall = code === 'ENOTFOUND' ? 'getaddrinfo' : 'connect'; if (code === 'ENOTFOUND') { e.errno = -3008; e.hostname = w.host; } else { e.address = w.host; e.port = w.port; } return e; };
 
-  let github, githubRefuses = false;
+  let github, githubRefuses = false; const relay = makeRelay(L);
 
   class Wire {
     constructor(fd, handle, address, port) {
       Object.assign(this, { fd, handle, address, port, host: L.nameOf(address), out: [], size: 0, asked: [], busy: false, heard: false, closing: false, over: false });
       let now; this.reader = makeReader({ head: (h) => { now = { ...h, body: [] }; if (/100-continue/i.test(header(h.headers, 'expect') ?? '')) this.say(writeHead('HTTP/1.1 100 Continue', [])); }, body: (b) => now.body.push(b.slice()), end: () => { this.asked.push(now); this.next(); } }, { requests: true });
       this.look = () => { this.push(); this.read(); }; L.poll(this.look);
-      setTimeout(() => { if (!this.heard && !this.over) this.fail(why('ECONNREFUSED', this, 'nothing was said on this connection. Only HTTP gets out of a web page, and there the program speaks first')); }, SILENCE);
+      setTimeout(() => { if (!this.heard && !this.over && !this.relayed) this.fail(why('ECONNREFUSED', this, 'nothing was said on this connection. Only HTTP gets out of a web page, and there the program speaks first')); }, SILENCE);
     }
     get secure() { return secured.has(this.handle); }
+    // What goes through the relay is not for us to read. From the handshake on, all of it is the relay's business
+    get relayed() { return this.port === 443 && this.secure && relay.has(this.host); }
+    give_(wrap, opened) { this.over = true; L.unpoll(this.look); relay.take({ fd: this.fd, handle: this.handle, wrap, host: this.host, opened }); }
     read() {
+      if (this.relayed) { if (!sys.hasReader(this.fd)) this.end(); return; }
       for (let i = 0; i < 16 && !this.over && !this.deaf; i++) {
         const b = L.scratch; let k; try { k = sys.read(this.fd, b, 0, b.length); } catch (e) { if (!(e instanceof Errno)) throw e; k = 0; }
         if (k === AGAIN) return; if (k === 0) { this.deaf = true; if (!sys.hasReader(this.fd)) return this.end(); if (!this.busy && !this.asked.length) this.end(); return; }
@@ -46,7 +51,6 @@ export function outsideBindings(L) {
 
     next() { if (this.busy || !this.asked.length || this.over) return; this.busy = true; this.answer(this.asked.shift()).then(() => { this.busy = false; if (this.asked.length) this.next(); else if (this.deaf) { this.closing = true; this.push(); } }, (e) => this.fail(e?.code ? e : why('ECONNREFUSED', this, String(e?.message ?? e)))); }
     async answer(q) {
-      if (data.relay?.includes(this.host)) throw L.unavailable(`the relay (to ${this.host}), which its owner hasn't said yes to`);
       const { method, address } = q, body = q.body.length ? new Uint8Array(q.body.reduce((n, b) => n + b.length, 0)) : undefined; let at = 0; for (const b of q.body) { body.set(b, at); at += b.length; }
       if (address[0] !== '/' || /^(CONNECT|TRACE|TRACK)$/.test(method)) throw why('ECONNREFUSED', this, 'a web page can\'t use a proxy, or this method');
       if (/\bwebsocket\b/i.test(header(q.headers, 'upgrade') ?? '')) throw why('ECONNREFUSED', this, 'a WebSocket to the outside isn\'t there');
@@ -91,12 +95,13 @@ export function outsideBindings(L) {
     get isStreamBase() { return true; } get fd() { return this.#h.fd; } get bytesRead() { return this.#h.bytesRead; } get bytesWritten() { return this.#h.bytesWritten; } get writeQueueSize() { return this.#h.writeQueueSize; } get isClosed() { return this.#h.isClosed; } listener_(f) { this.#h.listener_(f); } hold_(on) { this.#h.hold_(on); }
     readStart() { return this.#h.readStart(); } readStop() { return this.#h.readStop(); } useUserBuffer(b) { return this.#h.useUserBuffer(b); } shutdown(q) { return this.#h.shutdown(q); }
     receive(b) { this.#h.receive_(b); }
-    start() { const w = wires.get(this.#h); L.push(() => { if (this.isClosed) return; if (!w) return void this.call('onerror', L.unavailable('tls between programs in this tab')); w.wrap = this; this.call('onhandshakestart', L.now()); this.call('onhandshakedone'); }); }
+    start() { const w = wires.get(this.#h), begin = () => L.push(() => { if (this.isClosed) return; if (!w) return void this.call('onerror', L.unavailable('tls between programs in this tab')); w.wrap = this; this.call('onhandshakestart', L.now()); this.call('onhandshakedone'); }); if (w?.relayed) w.give_(this, begin); else begin(); }
     setServername(n) { this.#name = n; } getServername() { return this.#name; } setMaxSendFragment() { return 1; } destroySSL() {} verifyError() { return null; } hasPeerCertificate() { return true; } isSessionReused() { return false; } getVerifyResult() { return 0; }
     setALPNProtocols(b) { b = L.u8(b); for (let i = 0; i < b.length; i += b[i] + 1) if (String.fromCharCode(...b.subarray(i + 1, i + 1 + b[i])) === 'http/1.1') this.#alpn = 'http/1.1'; } getALPNNegotiatedProtocol() { return this.#alpn; }
     getProtocol() { return 'TLSv1.3'; } getCipher() { return { name: 'TLS_AES_128_GCM_SHA256', standardName: 'TLS_AES_128_GCM_SHA256', version: 'TLSv1.3' }; } getEphemeralKeyInfo() { return { type: 'ECDH', name: 'X25519', size: 253 }; } getCertificate() { return {}; }
-    // The browser has examined the real one, and shows it to nobody. This says only whose it was
-    getPeerCertificate() { const n = this.#name || wires.get(this.#h)?.host || 'localhost'; return { subject: `CN=${n}`, issuer: 'CN=examined by the browser', subjectaltname: L.ip(n) ? `IP Address:${n}` : `DNS:${n}`, infoAccess: '', ca: false, raw: L.toBuffer(new Uint8Array(0)) }; }
+    // The browser has examined the real one, and shows it to nobody. This says only whose it was. The module of a relay is told the host
+    // and not the servername, so it can have examined only that one
+    getPeerCertificate() { const w = wires.get(this.#h), n = (!w?.relayed && this.#name) || w?.host || 'localhost'; return { subject: `CN=${n}`, issuer: `CN=examined by the ${w?.relayed ? 'relay' : 'browser'}`, subjectaltname: L.ip(n) ? `IP Address:${n}` : `DNS:${n}`, infoAccess: '', ca: false, raw: L.toBuffer(new Uint8Array(0)) }; }
     exportKeyingMaterial() { throw L.unavailable('tls: exportKeyingMaterial'); }
   }
   for (const k of ['writeBuffer', 'writev', 'writeUtf8String', 'writeAsciiString', 'writeLatin1String', 'writeUcs2String']) L.hide(TLSWrap.prototype, k, { [k](...a) { return parents.get(this)[k](...a); } }[k]);

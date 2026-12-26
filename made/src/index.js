@@ -56,7 +56,14 @@ export async function start({ name = 'user', onStage = () => {}, relay, pages } 
     started = (e) => { clearTimeout(timer); e ? no(e) : ok(); };
   });
   house.onEnd = (why) => { started(new Error(`Node can't start: ${why}`)); console.error('Node in a tab:', why); };
-  kernel.onmessage = ({ data: x }) => {
+  // What the module of a relay asks the page: relay.answer runs here, and what it gives or throws goes back on the question's own port
+  const answerRelay = async (question, port) => {
+    let back; try { if (typeof relay?.answer !== 'function') throw new Error('start was given no relay.answer'); back = { value: await relay.answer(question) }; } catch (e) { back = { error: { message: String(e?.message ?? e), code: typeof e?.code === 'string' || (typeof e?.code === 'number' && !(e instanceof DOMException)) ? e.code : undefined } }; }
+    try { port.postMessage(back); } catch (e) { port.postMessage({ error: { message: `what relay.answer gave can't be sent: ${e.message}` } }); }
+    port.close();
+  };
+  kernel.onmessage = ({ data: x, ports: [port] = [] }) => {
+    if (x.relayAsks) return void answerRelay(x.question, port);
     if (x.id) { const a = answers.get(x.id); answers.delete(x.id); if (x.code) a.no(Object.assign(new Error(`${x.code}: ${x.text}${typeof x.where === 'string' ? `, '${x.where}'` : ''}`), { code: x.code }, typeof x.where === 'string' ? { path: x.where } : {})); else a.ok(x.value); }
     else if (x.run) programs.get(x.run)?.hear(x);
     else if (x.watch) { const fn = watchers.get(x.watch); if (fn) call(fn); }
@@ -67,7 +74,7 @@ export async function start({ name = 'user', onStage = () => {}, relay, pages } 
     else if (x.file) fetched(x.file).then((bytes) => kernel.postMessage({ file: x.file, bytes }, [bytes]), (e) => kernel.postMessage({ file: x.file, why: e.message }));
     else if (x.stage) onStage(x.stage); else if (x.started) started(); else if (x.failed) started(new Error(`Node can't start: ${x.failed}`));
   };
-  house.begin({ start: { name, key, relay: relay?.hosts ? [...relay.hosts].map(String) : [], origins: where && [where('PORT')] } });
+  house.begin({ start: { name, key, relay: relay?.hosts ? { hosts: [...relay.hosts].map((h) => String(h).toLowerCase().replace(/\.$/, '')), module: relay.module && String(relay.module) } : undefined, origins: where && [where('PORT')] } });
   const gone = () => Object.assign(new Error(dead ? DIED : 'Node in a tab was stopped'), { code: 'ESRCH' });
   const ask = (call, ...args) => new Promise((ok, no) => { if (stopped) return no(gone()); const id = ++number; answers.set(id, { ok, no }); kernel.postMessage({ id, call, args }); });
   const tell = (call, ...args) => { if (!stopped) kernel.postMessage({ call, args }); };
