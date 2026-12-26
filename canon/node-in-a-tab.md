@@ -36,4 +36,4 @@ The measure for all of them is Node's own tests, the folder `test/parallel` in i
 - In the list of calls that led to a fault, Node's own functions have the names that the browser's V8 gives them, such as `Module._extensions..js` where Node 24 says `Object..js`.
 - `console.log` of a promise says `<pending>` even if it is settled already, because a browser doesn't tell. `vm.createContext` gives the same world and not a second one, but code in it sees the variables that it was given.
 
-The [relay](https://github.com/JKershaw/canon-research/blob/main/canon/tree/packs/through-a-relay.md) comes when its owner has said yes to one. Until then a list for it fails by name.
+A relay for hosts that refuse web pages is brought along by whoever uses this, as [Network](node-in-a-tab/network.md) says.

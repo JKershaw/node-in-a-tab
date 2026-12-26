@@ -2,7 +2,7 @@
 
 What a page does with it. All of this is firm. These are the calls that Harbour OS has for every runtime.
 
-`import { start } from './dist/node-in-a-tab.js'`, and `await start({ name, onStage, relay, pages })` gives an object with everything below. `/home/NAME` is the home folder. `onStage` gets a sentence for each step. If it can't start, it fails after 30 seconds at most, with a reason that a person can read. `relay` and `pages` are optional: `{ address, hosts }`, and the domain for [pages](pages.md).
+`import { start } from './dist/node-in-a-tab.js'`, and `await start({ name, onStage, relay, pages })` gives an object with everything below. `/home/NAME` is the home folder. `onStage` gets a sentence for each step. If it can't start, it fails after 30 seconds at most, with a reason that a person can read. `relay` and `pages` are optional: `{ hosts, module, answer }`, as [Network](network.md) says, and the domain for [pages](pages.md).
 
 | Call | What it does |
 | --- | --- |

@@ -20,6 +20,17 @@ What stands behind the most important names:
 | `http_parser` | Node brings its own parser as WebAssembly, inside `undici` |
 | `crypto` | Random numbers, and `createHash` and `createHmac` with md5, sha1, sha256, sha384 and sha512, from version 1 on, because nearly everything needs them. The rest from version 5 on |
 | `zlib` | A finished library that works in pieces as zlib does, with the same results for each kind of flush. From version 3 on, and Brotli from version 4 on |
+| `wasi` | All of `node:wasi`, version `preview1`, on our [files](files.md): arguments, environment, folders handed in, reading, writing and listing, clocks and random numbers. Its memory may be shared between the threads of `worker_threads`. From version 6 on |
+
+## Tools in machine code
+
+Many tools for building web pages are programs in machine code, and can't run here. The common ones have a version for the browser as well, and that one is used without anybody asking for it. From version 6 on.
+
+- npm takes packages made for the processor `wasm32` beside those for ours, so that `rolldown`, and with it Vite 8, finds `@rolldown/binding-wasm32-wasi` by itself. Measured on 26 December 2026: with that package there, the only thing it lacked was `node:wasi`.
+- Packages that are only for our own `linux` and `x64` in machine code aren't fetched, where one for `wasm32` stands beside them in the same package's `optionalDependencies`. They would be megabytes for nothing.
+- Starting the program in `@esbuild/linux-x64` starts `esbuild-wasm` of the same version, which is fetched from the registry once and kept in npm's cache. So `esbuild` installs, says its version, and its calls and its command work, `serve` and `watch` too.
+- `rollup` gets what `@rollup/wasm-node` of the same version has, when it asks for `@rollup/rollup-linux-x64-gnu`. `lightningcss` gets `lightningcss-wasm` in the same way.
+- A tool without such a version fails when it starts, and names itself and the reason.
 
 ## When a program is finished
 
