@@ -243,7 +243,7 @@ From npm, all MIT: `esbuild-wasm` and `acorn` to build with (not `esbuild`: that
 - `calls.md` speaks of "normal output and errors together in the order in which they came". That is so, because without a terminal both are one pipe. So a program can't tell them apart there either, and `process.stdout` is a pipe.
 - `network.md` says that a host that refuses web pages gives `ECONNREFUSED`, and the version table that `git` works. Both can't be true of github.com. We chose `git`, and for everything else github.com still gives `ECONNREFUSED`. The page should name the exception.
 - `calls.md` says that `save` gives the home folder. Whoever uses it may have something in there that is no business of a save. The page should have `without`.
-- `kernel.md` could name `ps`, `pnpm` and `yarn` beside `npm`.
+- `kernel.md` could name `pnpm` and `yarn` beside `npm`.
 - `node-in-a-tab.md` says that `console.log` of any promise says `<pending>`. Promises that the library itself makes for web streams are known, and are shown as they are.
 
 ## What doesn't work yet, or can't

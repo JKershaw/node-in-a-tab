@@ -98,7 +98,7 @@ function launch({ file, args, env, cwd, parent, run, tty, group, umask = 0o22, f
   const slot = freeSlot(); if (!slot) fail('EAGAIN');
   const pid = sys.newPid();
   sys.openSlot(slot, pid, parent?.slot ?? 0, cwd, umask, tty);
-  const p = { pid, slot, parent: parent?.main?.pid ?? parent?.pid ?? 1, heir: parent?.main && parent.pid, run, tty, group: group ?? parent?.group ?? pid, ended: false, args: what.args, since: Date.now() };
+  const p = { pid, slot, parent: parent?.main?.pid ?? parent?.pid ?? 1, heir: parent?.main && parent.pid, run, tty, group: group ?? parent?.group ?? pid, ended: false, args: what.args, env: what.env, since: Date.now() };
   try { fds(slot); } catch (e) { sys.closeSlot(slot); sys.freeSlot(slot); throw e; }
   let w = spare && (spare.ready || what.kind === 'node') ? spare : null;
   if (w) spare = null; else w = { worker: new Worker(programUrl) };
@@ -181,7 +181,7 @@ function answer(q) {
       case 'unbind': return ports.unbind(p, q.port);
       case 'connect': return back({ port: ports.connect(p.slot, q.fd, q) });
       case 'hand': { const to = programs.get(q.to); if (!to || to.ended) fail('EPIPE'); const { kind, own, peer } = q; m.post(to.slot, { t: 'handed', from: p.pid, kind, own, peer, ...(kind === 'server' ? { port: ports.share(q.port, p, to) } : { fd: sys.give(p.slot, q.fd, to.slot, -1) }) }); return back({}); }
-      case 'programs': return back({ list: visible().map((x) => ({ pid: x.pid, ppid: x.parent, group: x.group, tty: x.tty ? sys.tty.get(x.tty).number : 0, args: x.args, since: x.since })) });
+      case 'programs': return back({ list: visible().map((x) => ({ ...q.env && { env: x.env }, pid: x.pid, ppid: x.parent, group: x.group, tty: x.tty ? sys.tty.get(x.tty).number : 0, args: x.args, since: x.since })) });
       case 'link': tell({ link: q.address }); return back({});
     }
   } catch (e) { if (!(e instanceof Errno)) throw e; back({ error: e.code }); }
