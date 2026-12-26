@@ -27,7 +27,8 @@ What stands behind the most important names:
 Many tools for building web pages are programs in machine code, and can't run here. The common ones have a version for the browser as well, and that one is used without anybody asking for it. From version 6 on.
 
 - npm takes packages made for the processor `wasm32` beside those for ours, so that `rolldown`, and with it Vite 8, finds `@rolldown/binding-wasm32-wasi` by itself. Measured on 26 December 2026: with that package there, the only thing it lacked was `node:wasi`.
-- Packages that are only for our own `linux` and `x64` in machine code aren't fetched, where one for `wasm32` stands beside them in the same package's `optionalDependencies`. They would be megabytes for nothing.
+- Packages that are only for our own `linux` and `x64` are machine code, and those in somebody's `optionalDependencies` aren't fetched. They would be megabytes for nothing: 143 of them for Next.js alone. Left as they are: the ones below, in whose place something else stands, and everything when somebody has named a processor or a system.
+- What npm downloads is kept in `/tmp/.npm`, and not in the home folder. So it is there for the next install, and isn't in what `save` gives: Next.js left 231 MB there beside the 200 of the project itself. What `npx` has installed, and the tools for the browser below, stay in the home folder's `.npm`. A cache that somebody has named is where they said.
 - Starting the program in `@esbuild/linux-x64` starts `esbuild-wasm` of the same version, which is fetched from the registry once and kept in npm's cache. So `esbuild` installs, says its version, and its calls and its command work, `serve` and `watch` too.
 - `rollup` gets what `@rollup/wasm-node` of the same version has, when it asks for `@rollup/rollup-linux-x64-gnu`. `lightningcss` gets `lightningcss-wasm` in the same way.
 - A tool without such a version fails when it starts, and names itself and the reason.

@@ -62,6 +62,15 @@ test('esbuild', { v, time }, async t => {
   t.is(JSON.parse(await works(t, 'node', ['--input-type=module', '-e', js`import * as e from 'esbuild'; const s = e.transformSync('let a: number = 1;', { loader: 'ts' }).code, a = (await e.transform('<b/>', { loader: 'jsx' })).code, r = await e.build({ entryPoints: ['a.ts'], bundle: true, write: false, plugins: [{ name: 'p', setup(b) { b.onLoad({ filter: /b\.ts$/ }, () => ({ contents: 'export const n = 43', loader: 'ts' })); } }] }); console.log(JSON.stringify([e.version, s, a, r.outputFiles[0].text.includes('43')])); await e.stop();`])), [ESBUILD, 'let a = 1;\n', '/* @__PURE__ */ React.createElement("b", null);\n', true], 'the calls of esbuild');
   const bad = await t.run('npx', ['esbuild', 'missing.ts'], { ms }); t.is(bad.code, 1, 'the exit code when a file is missing'); t.has(bad.out, /Could not resolve "missing\.ts"/, 'what it says then');
 });
+test('npm-leaves-out-machine-code-and-keeps-its-cache-out-of-the-home', { v, time }, async t => {
+  // @next/swc-linux-x64-gnu alone is 143 MB, and nothing for wasm32 stands beside it. The place of esbuild's is needed
+  await t.files(base({ dependencies: { next: '15.5.4', react: '19.1.1', 'react-dom': '19.1.1', esbuild: '0.25.9' } }));
+  await works(t, 'npm', ['install', '--no-audit', '--no-fund', '--loglevel=error']);
+  const seen = JSON.parse(await works(t, 'node', ['-p', js`const f = require('fs'), h = require('os').homedir(); JSON.stringify([f.existsSync('node_modules/next/package.json'), f.existsSync('node_modules/@next/swc-linux-x64-gnu'), f.existsSync('node_modules/@esbuild/linux-x64/package.json'), f.existsSync(h + '/.npm/_cacache'), f.existsSync('/tmp/.npm/_cacache')])`]));
+  t.is(seen, [true, false, true, false, true], 'next, its machine code, the place of esbuild, a cache in the home folder, one in /tmp');
+  await works(t, 'npm', ['install', 'is-odd', '--cache', 'mine', '--no-audit', '--no-fund', '--loglevel=error']);
+  t.is(await works(t, 'node', ['-p', `require('fs').existsSync('mine/_cacache')`]), 'true\n', 'a cache that was named is where it was said');
+});
 test('tsx', { v, time }, async t => {
   await t.files({ ...base({ type: 'module' }), 'a.ts': "import { n } from './b.ts';\nenum E { One = 1 }\nconsole.log(n satisfies number, E.One);\n", 'b.ts': 'export const n: number = 42;\n' });
   await works(t, 'npm', ['install', 'tsx@4.23.16', ...quiet]); t.is(await works(t, 'npx', ['tsx', 'a.ts']), '42 1\n', 'npx tsx a.ts');

@@ -51,13 +51,17 @@ export function esbuildVersion(sys, file) {
 export const NPM = {
   // Packages for wasm32 as well, unless somebody has named a processor
   'node_modules/npm-install-checks/lib/index.js': ['const cpuOk = target.cpu ? checkList(cpu, target.cpu) : true', "const cpuOk = target.cpu ? checkList(cpu, target.cpu) || (!environment.cpu && [].concat(target.cpu).includes('wasm32')) : true"],
-  // And not the machine code that stands beside one of them in somebody's optionalDependencies: it would be megabytes for nothing
+  // And no machine code that somebody can do without, except where something stands in its place: it would be megabytes for nothing
   'node_modules/@npmcli/arborist/lib/arborist/build-ideal-tree.js': ["      if (node.optional && !node.inert) {\n        // Mark any optional packages we can't install as inert.", `      if (node.optional && !node.inert && !cpu && !os && String(node.package.cpu) === 'x64' && String(node.package.os) === 'linux' &&
-          [...node.edgesIn].some(into => into.type === 'optional' && [...into.from.edgesOut.values()].some(e => e.type === 'optional' && [].concat(e.to?.package.cpu ?? []).includes('wasm32')))) {
+          !${JSON.stringify(['@esbuild/linux-x64', ...Object.keys(STANDS)])}.includes(node.packageName)) {
         for (const each of optionalSet(node)) {
           each.inert = true
         }
       }
       if (node.optional && !node.inert) {
         // Mark any optional packages we can't install as inert.`],
+  // What was downloaded isn't part of anybody's work, so it isn't in the home folder, which is what gets saved
+  'node_modules/@npmcli/config/lib/definitions/definitions.js': ["flatOptions.cache = join(obj.cache, '_cacache')", "flatOptions.cache = join(obj.cache === join(require('node:os').homedir(), '.npm') ? '/tmp/.npm' : obj.cache, '_cacache')"],
+  // When npm last asked for a newer npm is noted beside its cache. It stays at home, or it would ask and tell every time
+  'lib/cli/update-notifier.js': ["resolve(npm.flatOptions.cache, '../_update-notifier-last-checked')", "resolve(npm.cache, '_update-notifier-last-checked')"],
 };
