@@ -1,0 +1,15 @@
+{
+ "test-benchmark-cli.js": "Error: Cannot find module '../../benchmark/_cli.js'",
+ "test-benchmark-compare.js": "Error: Cannot find module '/benchmark/compare.js'",
+ "test-cli-node-cli-manpage-env-vars.mjs": "triggerUncaughtException(",
+ "test-cli-node-cli-manpage-options.mjs": "Error: ENOENT: no such file or directory, open '/doc/node.1'",
+ "test-cli-node-options-docs.js": "Error: ENOENT: no such file or directory, open '/doc/api/cli.md'",
+ "test-common-wpt-script-modifier.js": "AssertionError [ERR_ASSERTION]: node:internal/modules/cjs/loader:1580",
+ "test-fs-rmSync-special-char-additional-error.js": "Error: ENOENT: no such file or directory, chmod '/test/.tmp.670/速_dir'",
+ "test-icu-minimum-version.js": "Error: Cannot find module '/tools/icu/icu_versions.json'",
+ "test-process-getactiveresources-track-active-requests.js": "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:",
+ "test-process-getactiveresources.js": "AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:",
+ "test-process-versions.js": "Error: Cannot find module '../../deps/acorn/acorn/package.json'",
+ "test-release-changelog.js": "Error: ENOENT: no such file or directory, open '/src/node_version.h'",
+ "test-release-npm.js": "AssertionError [ERR_ASSERTION]: npm is not ready for this release and is going to print warnings to users:"
+}

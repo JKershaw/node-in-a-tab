@@ -1,0 +1,13 @@
+2026-12-24T08:34:17.976Z, Chromium 159.0.8154.112, 4 processors, load 7.0 12.2 13.5
+Reading a file of 2 KB: 0.0054 ms, as a Buffer 0.0065 ms, the very first 0.07 ms (wanted: 0.05 ms)
+stat: 0.0023 ms (wanted: less than 0.01 ms)
+Creating a file: 0.0069 ms (wanted: less than 0.1 ms)
+An empty program, from run() to its end: 16 ms (from 13 ms to 37 ms) (wanted: 100 ms)
+Three at once, until the last has ended: 113 ms (wanted: -)
+An empty program with spawnSync, one after the other: 59 ms (wanted: 100 ms)
+A small page in a frame, from the second time on: 16 ms (from 14 ms to 21 ms), the first time 24 ms (wanted: 50 ms)
+npm install express with nothing kept, three times: 10121 ms, 3197 ms, 3769 ms (wanted: 10 seconds)
+A program that waits: 18.1 MB of its own (wanted: 20 MB)
+The whole tab with one program in reserve, with 10 and with 30 that wait: 60, 235 and 598 MB (wanted: -)
+A home folder of 200 MB in 20000 files, in 203 pieces: comes back in 833 ms, 860 ms, 852 ms (wanted: 3 seconds). What came back: 21400 change 14. Pieces kept as they were: true
+Saving after a change to one small file: 0.6 ms there, and 0.4 ms in an empty one (wanted: no longer). The first save of all: 510 ms

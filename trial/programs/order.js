@@ -1,0 +1,13 @@
+const log=[];const L=x=>log.push(x);
+setTimeout(()=>{L('t1');process.nextTick(L,'t1 tick');Promise.resolve().then(()=>{L('t1 micro');process.nextTick(L,'t1 micro tick')}).then(()=>L('t1 micro2'))},1);
+setTimeout(()=>{L('t2');Promise.resolve().then(()=>L('t2 micro'))},1);
+setTimeout(()=>{L('t3 other list');queueMicrotask(()=>L('t3 qm'))},2);
+setImmediate(()=>{L('i1');Promise.resolve().then(()=>L('i1 micro'));process.nextTick(L,'i1 tick');setImmediate(()=>L('i-next'))});
+setImmediate(()=>{L('i2');process.nextTick(()=>{L('i2 tick');Promise.resolve().then(()=>L('i2 tick micro'));process.nextTick(L,'i2 tick tick')})});
+setImmediate(()=>L('i3'));
+Promise.resolve().then(()=>{L('m1');process.nextTick(L,'m1 tick');}).then(()=>L('m2'));
+process.nextTick(()=>{L('n1');Promise.resolve().then(()=>L('n1 micro'))});process.nextTick(L,'n2');
+(async()=>{L('a0');await 0;L('a1');await null;L('a2')})();
+L('main');const s=Date.now();while(Date.now()-s<5);
+let n=0;process.on('beforeExit',()=>{L('beforeExit');if(n++<1)setTimeout(L,1,'late')});
+process.on('exit',c=>{L('exit '+c);console.log(log.join('\n'))});

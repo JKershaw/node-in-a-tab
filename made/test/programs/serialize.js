@@ -1,0 +1,2 @@
+const v8=require('v8');const a={x:1,y:-5,z:1.5,s:'hé',u:'€uro',b:123456789012345678901n,n:null,un:undefined,t:true,d:new Date(5),r:/a+/giu,m:new Map([[1,{q:2}]]),se:new Set(['a']),arr:[1,,3],de:[1,2,'x'],buf:Buffer.from('abc'),f:new Float64Array([1,2]),ab:new Uint8Array([1,2]).buffer,bx:Object('s'),big:2**31,neg:-0};a.self=a;a.arr2=a.arr;
+const s=v8.serialize(a);console.log(s.toString('hex'));console.log(v8.deserialize(s));const e=v8.deserialize(v8.serialize(new TypeError('boo')));console.log(e.name,e.message);try{v8.serialize(()=>{})}catch(e){console.log(e.name,e.message)}

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Node in a tab</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="try-style.css">
+<aside id="margin">
+  <h1 id="say" aria-live="polite">Node is starting.</h1>
+  <button id="again" class="next">Start again</button>
+  <section>
+    <h2>Open ports</h2>
+    <ul id="ports"><li>None yet. Try: node server.js</li></ul>
+  </section>
+</aside>
+<main>
+  <div id="terminal" aria-label="Terminal"></div>
+  <iframe id="page" title="The page of the port that opened last" hidden></iframe>
+</main>
+<script type="module" src="try.js"></script>
+</html>

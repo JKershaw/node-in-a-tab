@@ -1,0 +1,1 @@
+process.on('uncaughtException', e=>console.log('caught', e.message)); queueMicrotask(()=>{throw new Error('E1')});queueMicrotask(()=>console.log('second'));queueMicrotask(class {}); setTimeout(()=>console.log('after'),10);process.on('exit',c=>console.log('exit',c));

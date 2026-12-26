@@ -1,0 +1,52 @@
+#!/usr/bin/env node
+// python3: CPython as WebAssembly, for WASI, on the files, the terminal and the pipes of the program that runs this. What it asks of
+// its host is the list "wasi_snapshot_preview1". WASI knows no other programs, no threads and no network, so `subprocess`, `threading`
+// and `socket` say in Python's own words that they can't, and there is no pip.
+'use strict';
+const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
+const top = path.join(fs.realpathSync(__dirname), '..'), ERR = { E2BIG: 1, EACCES: 2, EAGAIN: 6, EBADF: 8, EBUSY: 10, EEXIST: 20, EFBIG: 22, EINTR: 27, EINVAL: 28, EIO: 29, EISDIR: 31, ELOOP: 32, EMFILE: 33, ENAMETOOLONG: 37, ENOENT: 44, ENOMEM: 48, ENOSPC: 51, ENOSYS: 52, ENOTDIR: 54, ENOTEMPTY: 55, ENOTSUP: 58, EPERM: 63, EPIPE: 64, EROFS: 69, ESPIPE: 70, EXDEV: 75 };
+const enc = new TextEncoder(), dec = new TextDecoder(), O = fs.constants; let memory;
+const v = () => new DataView(memory.buffer), bytes = (p, n) => new Uint8Array(memory.buffer, p, n), text = (p, n) => dec.decode(bytes(p, n).slice());
+const wrong = (code) => { throw Object.assign(new Error(code), { code }); };
+// Descriptors: { fd } of ours, `at` for a file with a place of its own, { dir } for a folder
+const open = new Map([[0, { fd: 0 }], [1, { fd: 1 }], [2, { fd: 2 }], [3, { dir: '/', first: true }]]); let next = 4;
+const get = (n) => open.get(n) ?? wrong('EBADF'), full = (n, p, l) => { const { dir } = get(n); if (dir === undefined) wrong('ENOTDIR'); return path.join(dir, text(p, l)); };
+const kind = (s) => s.isDirectory() ? 3 : s.isFile() ? 4 : s.isSymbolicLink() ? 7 : s.isCharacterDevice() ? 2 : s.isSocket() ? 6 : 0;
+const stat = (p, s) => { const d = v(); bytes(p, 64).fill(0); d.setBigUint64(p, s.dev, true); d.setBigUint64(p + 8, s.ino, true); d.setUint8(p + 16, kind(s)); d.setBigUint64(p + 24, s.nlink, true); d.setBigUint64(p + 32, s.size, true); ['atimeNs', 'mtimeNs', 'ctimeNs'].forEach((k, i) => d.setBigUint64(p + 40 + i * 8, s[k], true)); };
+const strings = (l) => l.map((s) => enc.encode(`${s}\0`)), sizes = (l, a, b) => { v().setUint32(a, l.length, true); v().setUint32(b, l.reduce((n, x) => n + x.length, 0), true); }, put = (l, list, p) => { for (const b of l) { v().setUint32(list, p, true); bytes(p, b.length).set(b); list += 4; p += b.length; } };
+// Python looks for its program before it can be told which folder it is in. So it gets the whole path, and sitecustomize.py puts back what was typed
+const given = process.argv.slice(2); let script; for (let i = 0; i < given.length; i++) { if (/^-[^-]*[cm]/.test(given[i]) || given[i] === '-') break; if (/^-[^-]*[WX]$/.test(given[i]) || given[i] === '--check-hash-based-pycs') i++; else if (given[i][0] !== '-') { script = given[i]; given[i] = path.resolve(script); break; } }
+const args = strings(['python3', ...given]), env = strings([...Object.entries({ ...process.env, PYTHONHOME: top, PWD: process.cwd(), ...(script && { PYTHON_SCRIPT: script }) }).map(([k, x]) => `${k}=${x}`)]);
+const each = (list, n, f) => { let sum = 0; for (let i = 0; i < n; i++) { const p = v().getUint32(list + i * 8, true), l = v().getUint32(list + i * 8 + 4, true); if (!l) continue; const k = f(bytes(p, l)); sum += k; if (k < l) break; } return sum; };
+const read = (o, place) => (b) => fs.readSync(o.fd, b, 0, b.length, place === undefined ? null : place), when = (flags, which, ns, now) => flags & which << 1 ? Date.now() / 1000 : flags & which ? Number(ns) / 1e9 : Number(now) / 1e9;
+const calls = {
+  args_sizes_get: (a, b) => sizes(args, a, b), args_get: (l, p) => put(args, l, p), environ_sizes_get: (a, b) => sizes(env, a, b), environ_get: (l, p) => put(env, l, p),
+  clock_res_get: (id, p) => v().setBigUint64(p, 1000000n, true), clock_time_get: (id, _, p) => v().setBigUint64(p, id === 0 ? BigInt(Date.now()) * 1000000n : process.hrtime.bigint(), true),
+  random_get(p, n) { bytes(p, n).set(crypto.randomBytes(n)); }, sched_yield() {}, proc_exit(code) { process.exit(code); },
+  fd_advise() {}, fd_datasync(n) { fs.fdatasyncSync(get(n).fd); }, fd_sync(n) { fs.fsyncSync(get(n).fd); }, fd_close(n) { const o = get(n); open.delete(n); if (o.fd > 2) fs.closeSync(o.fd); },
+  fd_fdstat_get(n, p) { const o = get(n), k = o.dir !== undefined ? 3 : kind(fs.fstatSync(o.fd)), d = v(); bytes(p, 24).fill(0); d.setUint8(p, k); d.setUint16(p + 2, o.append ? 1 : 0, true); d.setBigUint64(p + 8, k === 2 ? 0x1fffffffn & ~0x24n : 0x1fffffffn, true); d.setBigUint64(p + 16, 0x1fffffffn, true); },      // without the right to seek it is a terminal
+  fd_fdstat_set_flags(n, f) { get(n).append = !!(f & 1); }, fd_filestat_get(n, p) { const o = get(n); stat(p, o.dir !== undefined ? fs.statSync(o.dir, { bigint: true }) : fs.fstatSync(o.fd, { bigint: true })); },
+  fd_filestat_set_size(n, size) { fs.ftruncateSync(get(n).fd, Number(size)); }, fd_filestat_set_times(n, a, m, f) { const o = get(n), s = fs.fstatSync(o.fd, { bigint: true }); fs.futimesSync(o.fd, when(f, 1, a, s.atimeNs), when(f, 4, m, s.mtimeNs)); },
+  fd_prestat_get(n, p) { if (!get(n).first) wrong('EBADF'); v().setUint32(p, 0, true); v().setUint32(p + 4, 1, true); }, fd_prestat_dir_name(n, p) { bytes(p, 1)[0] = 47; },
+  fd_read(n, l, c, out) { const o = get(n); if (o.dir !== undefined) wrong('EISDIR'); v().setUint32(out, each(l, c, (b) => { const k = read(o, o.at)(b); if (o.at !== undefined) o.at += k; return k; }), true); }, fd_pread(n, l, c, from, out) { const o = get(n); let at = Number(from); v().setUint32(out, each(l, c, (b) => { const k = read(o, at)(b); at += k; return k; }), true); },
+  fd_write(n, l, c, out) { const o = get(n); v().setUint32(out, each(l, c, (b) => { const k = fs.writeSync(o.fd, b, 0, b.length, o.at === undefined || o.append ? null : o.at); if (o.at !== undefined) o.at = o.append ? fs.fstatSync(o.fd).size : o.at + k; return k; }), true); }, fd_pwrite(n, l, c, from, out) { const o = get(n); let at = Number(from); v().setUint32(out, each(l, c, (b) => { const k = fs.writeSync(o.fd, b, 0, b.length, at); at += k; return k; }), true); },
+  fd_seek(n, by, whence, out) { const o = get(n); if (o.at === undefined) wrong('ESPIPE'); const at = Number(by) + (whence === 0 ? 0 : whence === 1 ? o.at : fs.fstatSync(o.fd).size); if (at < 0) wrong('EINVAL'); o.at = at; v().setBigUint64(out, BigInt(at), true); }, fd_tell(n, out) { const o = get(n); if (o.at === undefined) wrong('ESPIPE'); v().setBigUint64(out, BigInt(o.at), true); },
+  fd_readdir(n, p, size, cookie, out) {
+    const o = get(n); if (o.dir === undefined) wrong('ENOTDIR'); if (!cookie || !o.list) o.list = [{ name: '.', k: 3 }, { name: '..', k: 3 }, ...fs.readdirSync(o.dir, { withFileTypes: true }).map((e) => ({ name: e.name, k: kind(e) }))]; let at = 0;
+    for (let i = Number(cookie); i < o.list.length && at < size; i++) { const name = enc.encode(o.list[i].name), e = new Uint8Array(24 + name.length), d = new DataView(e.buffer); d.setBigUint64(0, BigInt(i + 1), true); d.setBigUint64(8, BigInt(i + 1), true); d.setUint32(16, name.length, true); d.setUint8(20, o.list[i].k); e.set(name, 24); const some = e.subarray(0, size - at); bytes(p + at, some.length).set(some); at += some.length; } v().setUint32(out, at, true);
+  },
+  path_open(n, follow, p, l, how, rights, _, flags, out) {
+    const f = full(n, p, l), writes = !!(rights & 0x40n), reads = !!(rights & 2n); let s; try { s = follow & 1 ? fs.statSync(f) : fs.lstatSync(f); } catch (e) { if (e.code !== 'ENOENT' || !(how & 1)) throw e; }
+    if (s?.isDirectory()) { if (writes) wrong('EISDIR'); open.set(next, { dir: f }); } else { if (how & 2) wrong(s ? 'ENOTDIR' : 'ENOENT'); const fd = fs.openSync(f, (writes ? reads ? O.O_RDWR : O.O_WRONLY : O.O_RDONLY) | (how & 1 ? O.O_CREAT : 0) | (how & 4 ? O.O_EXCL : 0) | (how & 8 ? O.O_TRUNC : 0) | (flags & 1 ? O.O_APPEND : 0) | (follow & 1 ? 0 : O.O_NOFOLLOW), 0o666), place = fs.fstatSync(fd).isFile(); open.set(next, { fd, append: !!(flags & 1), at: place ? 0 : undefined }); }
+    v().setUint32(out, next++, true);
+  },
+  path_filestat_get(n, follow, p, l, out) { stat(out, fs[follow & 1 ? 'statSync' : 'lstatSync'](full(n, p, l), { bigint: true })); }, path_filestat_set_times(n, follow, p, l, a, m, f) { const x = full(n, p, l), s = fs.statSync(x, { bigint: true }); fs.utimesSync(x, when(f, 1, a, s.atimeNs), when(f, 4, m, s.mtimeNs)); },
+  path_create_directory(n, p, l) { fs.mkdirSync(full(n, p, l)); }, path_remove_directory(n, p, l) { fs.rmdirSync(full(n, p, l)); }, path_unlink_file(n, p, l) { const f = full(n, p, l); if (fs.lstatSync(f).isDirectory()) wrong('EISDIR'); fs.unlinkSync(f); },
+  path_rename(n, p, l, m, q, k) { fs.renameSync(full(n, p, l), full(m, q, k)); }, path_link(n, _, p, l, m, q, k) { fs.linkSync(full(n, p, l), full(m, q, k)); }, path_symlink(p, l, n, q, k) { fs.symlinkSync(text(p, l), full(n, q, k)); }, path_readlink(n, p, l, to, size, out) { const b = enc.encode(fs.readlinkSync(full(n, p, l))).subarray(0, size); bytes(to, b.length).set(b); v().setUint32(out, b.length, true); },
+  // Waiting for a clock sleeps. A descriptor counts as ready, and the reading or writing waits then
+  poll_oneoff(list, events, n, out) { let least = Infinity, ready = 0; const all = Array.from({ length: n }, (_, i) => { const p = list + i * 48, d = v(), type = d.getUint8(p + 8); let ms = 0; if (type === 0) { const t = d.getBigUint64(p + 24, true); ms = d.getUint16(p + 40, true) & 1 ? Number(t - (d.getUint32(p + 16, true) === 0 ? BigInt(Date.now()) * 1000000n : process.hrtime.bigint())) / 1e6 : Number(t) / 1e6; } least = Math.min(least, ms); return { user: d.getBigUint64(p, true), type, ms }; }); if (least > 0) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, least); for (const { user, type, ms } of all) if (ms <= least) { const p = events + ready++ * 32; bytes(p, 32).fill(0); v().setBigUint64(p, user, true); v().setUint8(p + 10, type); } v().setUint32(out, ready, true); },
+};
+const wasi = {}; for (const n of ['sock_accept', 'sock_recv', 'sock_send', 'sock_shutdown']) wasi[n] = () => ERR.ENOTSUP;
+for (const [n, f] of Object.entries(calls)) wasi[n] = (...a) => { try { f(...a); return 0; } catch (e) { if (ERR[e.code]) return ERR[e.code]; throw e; } };
+const { exports: python } = new WebAssembly.Instance(new WebAssembly.Module(fs.readFileSync(path.join(top, 'python.wasm'))), { wasi_snapshot_preview1: wasi });
+({ memory } = python); python._start(); process.exit(0);

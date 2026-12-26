@@ -1,0 +1,1 @@
+const M=require('module');require('fs').writeFileSync('/tmp/rx.ts','console.log("mine",module.id)');const old=M._extensions['.js'];M._extensions['.ts']=(m,f)=>{console.log('hook');m._compile(require('fs').readFileSync(f,'utf8'),f)};process.argv[1]='/tmp/rx.ts';M.runMain();

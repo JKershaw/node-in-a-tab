@@ -1,0 +1,148 @@
+// What a page calls. Everything firm that calls.md says is here, and passed on to the kernel.
+import { SIG } from './signals.js';
+
+const NEEDS = 'It needs Chrome or Edge, and a page that is served with the headers Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: credentialless.';
+const SMALL = '/node-in-a-tab.html';                       // the small page, at the address of each port
+const SILENT = 5;                                            // seconds without an answer, and the process of the programs counts as ended
+const HISTORY = 4 << 20;                                   // characters that are kept for somebody who calls onOutput later
+
+// What the page's own functions throw is the page's business, and must not keep others from hearing
+const call = (fn, x) => { try { fn(x); } catch (e) { reportError(e); } };
+
+// Where the page of a port is: on this computer below localhost, elsewhere below the domain that was given
+function domain(name, pages) {
+  const label = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/.test(name) && name.length < 50 ? name : `${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30) || 'x'}-${[...name].reduce((h, c) => Math.imul(h ^ c.codePointAt(0), 16777619) >>> 0, 0x811c9dc5).toString(36)}`;
+  if (pages) { const [, scheme, host] = /^(?:(https?:)\/\/)?(?:\*\.)?([^/]+)/.exec(String(pages)) ?? []; if (!host) throw new Error('pages has to be a domain, such as example.net'); return (port) => `${scheme ?? globalThis.location.protocol}//${port}--${label}.${host}`; }
+  const { hostname, protocol, port: number } = globalThis.location ?? {};
+  return /^(localhost|.*\.localhost|127\.0\.0\.1|\[::1\])$/.test(hostname ?? '') ? (port) => `${protocol}//${port}--${label}.localhost${number ? `:${number}` : ''}` : null;
+}
+
+const DIED = 'Every program has ended, because one of them used up the memory that the browser gives. Start it again to go on. What was not saved is lost.';
+// Where the kernel lives, and with it all programs. A program that uses up its memory makes the browser end the whole process. So they
+// get a hidden frame at an address of its own, which the browser gives a process of its own, and the page that uses all this goes on.
+// Without a domain for the pages, or where the browser doesn't let that frame share memory, they live in the page's own process.
+async function makeHouse(where, fetched) {
+  const own = () => {
+    const w = new Worker(new URL('./kernel.js', import.meta.url), { name: 'kernel' }), house = { kernel: w, begin: (x) => w.postMessage(x), end: () => w.terminate(), onEnd: () => {} };
+    w.onerror = (e) => { e.preventDefault?.(); house.onEnd(e.message || 'kernel.js could not be loaded.'); }; return house;
+  };
+  if (!where || typeof document === 'undefined') return own();
+  const code = fetched('kernel.js'), f = document.createElement('iframe'); code.catch(() => {});
+  // Not `hidden`: a browser gives less of the computer to a process of which nothing can be seen. So it is one pixel that lets everything through
+  f.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); f.title = 'Node'; f.allow = 'cross-origin-isolated'; f.src = `${where(0)}${SMALL}?kernel`;
+  const there = await new Promise((ok) => { const hear = ({ source, data }) => { if (source !== f.contentWindow || data?.nodeInATab !== 'kernel') return; globalThis.removeEventListener('message', hear); ok(data.can); }; globalThis.addEventListener('message', hear); setTimeout(ok, 5000, false); (document.body ?? document.documentElement).append(f); });
+  if (!there) { f.remove(); return own(); }
+  const { port1, port2 } = new MessageChannel(), house = { kernel: port1, begin: (x) => f.contentWindow.postMessage({ nodeInATab: 'kernel', code: source, start: x }, where(0), [port2]), end: () => { clearInterval(asking); globalThis.removeEventListener('message', answered); port1.close(); f.remove(); }, onEnd: () => {} }, source = await code.catch((e) => { f.remove(); throw e; });
+  // Nobody tells a page that the process of a frame has ended, so it asks every second. The frame has nothing else to do and answers at
+  // once. Turns are counted and not the time, because a computer that was asleep, or a page that was, hasn't asked anybody meanwhile
+  let silent = 0; const answered = ({ source, data }) => { if (source === f.contentWindow && data?.nodeInATab === 'there') silent = 0; }, asking = setInterval(() => { if (++silent > SILENT) house.onEnd('its process has ended.'); else f.contentWindow?.postMessage({ nodeInATab: 'there' }, where(0)); }, 1000);
+  globalThis.addEventListener('message', answered);
+  return house;
+}
+
+export async function start({ name = 'user', onStage = () => {}, relay, pages } = {}) {
+  if (typeof name !== 'string' || !/^[^/\0\s:]+$/.test(name) || name === '.' || name === '..') throw new Error('The name can\'t be used for a home folder. It may have no space, colon or slash in it.');
+  if (!globalThis.crossOriginIsolated || typeof SharedArrayBuffer !== 'function') throw new Error(`Node can't start, because this page may not share memory between its workers. ${NEEDS}`);
+  if (typeof Atomics.waitAsync !== 'function' || !('grow' in SharedArrayBuffer.prototype)) throw new Error(`Node can't start, because this browser lacks something. ${NEEDS}`);
+  const where = domain(name, pages);
+  if (!where) onStage('Pages of programs can\'t be shown here, because no domain was given for them. Everything else works.');
+  onStage('Starting the kernel.');
+  const folder = new URL('./', import.meta.url), fetched = async (f) => { const r = await fetch(new URL(f, folder)); if (!r.ok) throw new Error(`${f} could not be loaded: the server answered ${r.status}.`); return r.arrayBuffer(); };
+  const house = await makeHouse(where, fetched); let kernel = house.kernel, dead = false;
+  const answers = new Map(), programs = new Map(), watchers = new Map(), links = new Set(), onPorts = new Set(), onErrors = new Set(), frames = new Map(), open = new Set(), connected = new Map(), kept = new Map(), key = crypto.randomUUID();
+  let number = 0, stopped = false, started, told = Promise.resolve();
+  const ready = new Promise((ok, no) => {
+    const timer = setTimeout(() => no(new Error('Node did not start within 30 seconds. Loading it again may help, or a quicker connection.')), 29000);
+    started = (e) => { clearTimeout(timer); e ? no(e) : ok(); };
+  });
+  house.onEnd = (why) => { started(new Error(`Node can't start: ${why}`)); console.error('Node in a tab:', why); };
+  kernel.onmessage = ({ data: x }) => {
+    if (x.id) { const a = answers.get(x.id); answers.delete(x.id); if (x.code) a.no(Object.assign(new Error(`${x.code}: ${x.text}${typeof x.where === 'string' ? `, '${x.where}'` : ''}`), { code: x.code }, typeof x.where === 'string' ? { path: x.where } : {})); else a.ok(x.value); }
+    else if (x.run) programs.get(x.run)?.hear(x);
+    else if (x.watch) { const fn = watchers.get(x.watch); if (fn) call(fn); }
+    else if (x.link !== undefined) for (const fn of [...links]) call(fn, x.link);
+    else if (x.port) { if (x.port.open) { open.add(x.port.port); showFrom(x.port.port); } else { open.delete(x.port.port); setTimeout(forget, 30000, x.port.port); } const p = { port: x.port.port, open: x.port.open, address: where?.(x.port.port), program: programs.get(x.port.run)?.program }; told = told.then(() => p.open && connected.get(p.port)).then(() => { if (!stopped) for (const fn of [...onPorts]) call(fn, p); }); }
+    else if (x.pageError) for (const fn of [...onErrors]) call(fn, x.pageError);
+    else if (x.stay) { for (const f of frames.values()) f.contentWindow?.postMessage({ nodeInATab: 'stay' }, '*'); }
+    else if (x.file) fetched(x.file).then((bytes) => kernel.postMessage({ file: x.file, bytes }, [bytes]), (e) => kernel.postMessage({ file: x.file, why: e.message }));
+    else if (x.stage) onStage(x.stage); else if (x.started) started(); else if (x.failed) started(new Error(`Node can't start: ${x.failed}`));
+  };
+  house.begin({ start: { name, key, relay: relay?.hosts ? [...relay.hosts].map(String) : [], origins: where && [where('PORT')] } });
+  const gone = () => Object.assign(new Error(dead ? DIED : 'Node in a tab was stopped'), { code: 'ESRCH' });
+  const ask = (call, ...args) => new Promise((ok, no) => { if (stopped) return no(gone()); const id = ++number; answers.set(id, { ok, no }); kernel.postMessage({ id, call, args }); });
+  const tell = (call, ...args) => { if (!stopped) kernel.postMessage({ call, args }); };
+  try { await ready; } catch (e) { house.end(); throw e; }
+  // The browser ends the process that all programs live in when one of them has used up its memory. Then nothing answers any more
+  house.onEnd = () => { if (stopped) return; dead = true; console.error('Node in a tab:', DIED); over_(); };
+
+  // ---- Pages. For each open port a hidden frame at its address keeps the line between the service worker there and the kernel
+  function showFrom(port) {
+    if (!where || frames.has(port) || typeof document === 'undefined') return;
+    const f = document.createElement('iframe'); f.hidden = true; f.style.display = 'none'; f.setAttribute('aria-hidden', 'true'); f.title = `Port ${port}`; f.src = `${where(port)}${SMALL}?${key}`; frames.set(port, f); (document.body ?? document.documentElement).append(f);
+    // A page that is shown at once has to find this frame there. Longer than a second nobody waits for it
+    let ok; const there = new Promise((r) => { ok = r; }); there.done = ok; connected.set(port, there); setTimeout(ok, 1000);
+  }
+  // Each frame costs the browser a process. A page that is still shown then gets a new one when it asks
+  const forget = (port) => { if (!open.has(port)) { frames.get(port)?.remove(); frames.delete(port); } };
+  const heard = ({ data: x, source, origin }) => {
+    if (typeof x?.nodeInATab !== 'string' || !where) return;
+    for (const [port, f] of frames) if (f.contentWindow === source && where(port) === origin) {
+      if (x.nodeInATab === 'line') { const c = new MessageChannel(); kernel.postMessage({ call: 'line', args: [port, c.port1] }, [c.port1]); source.postMessage({ nodeInATab: 'line' }, origin, [c.port2]); connected.get(port)?.done(); }
+      if (x.nodeInATab === 'failed') console.error(`Node in a tab: the page of port ${port} can't be shown. ${x.why}`);
+      return;
+    }
+    const port = +/\/\/(\d+)/.exec(origin)?.[1]; if (x.nodeInATab === 'whose' && port && where(port) === origin) { showFrom(port); source.postMessage({ nodeInATab: 'whose', key }, origin); }
+  };
+  globalThis.addEventListener('message', heard);
+
+  function makeProgram(id) {
+    const listeners = new Set(), decoder = new TextDecoder('utf-8', { ignoreBOM: true }); let text = [], length = 0, over;
+    const say = (s) => {
+      if (!s) return; text.push(s); length += s.length;
+      if (listeners.size) while (length > HISTORY && text.length > 1) length -= text.shift().length;     // nothing is lost before somebody has listened
+      for (const f of [...listeners]) if (f.ready) call(f.fn, s);
+    };
+    const ended = new Promise((ok) => { over = ok; }); let none; const empty = new Promise((ok) => { none = ok; });
+    let alive; const born = new Promise((ok) => { alive = ok; });
+    const program = {
+      onOutput(fn) { const f = { fn, ready: false }; listeners.add(f); const so = text.join(''); queueMicrotask(() => { if (!listeners.has(f)) return; f.ready = true; const now = text.join(''); if (now || so) call(fn, now); }); return () => { listeners.delete(f); }; },
+      async write(t) { tell('type', id, String(t)); }, async end() { tell('end', id); },
+      async resize({ cols, rows }) { tell('resize', id, { cols, rows }); },
+      async ask() { if (!stopped) await ask('signal', id, SIG.SIGTERM); }, async force() { if (!stopped) await ask('signal', id, SIG.SIGKILL); },
+      ended, empty, serves: false,                            // `empty` is done when nothing is left of all that it has started, and `serves` says at its end whether something left behind listens
+    };
+    return { program, born, hear(x) { if (x.alive) alive(); if (x.bytes) { say(decoder.decode(x.bytes, { stream: true })); tell('got', id, x.bytes.length); } if (x.ended !== undefined) { say(decoder.decode()); alive(); program.serves = !!x.serves; over({ code: x.ended }); } if (x.empty || x.ended === 137) none(); } };
+  }
+  const bytes = (d) => { if (ArrayBuffer.isView(d)) return new Uint8Array(d.buffer, d.byteOffset, d.byteLength).slice(); if (d instanceof ArrayBuffer || d instanceof SharedArrayBuffer) return new Uint8Array(d).slice(); throw Object.assign(new TypeError('files.write takes bytes or text'), { code: 'ERR_INVALID_ARG_TYPE' }); };
+  onStage('Ready.');
+  return {
+    async run({ command, args = [], folder, env, size } = {}) {
+      if (typeof command !== 'string' || !command) throw Object.assign(new Error('run needs a command'), { code: 'ERR_INVALID_ARG_TYPE' });
+      const id = ++number, p = makeProgram(id); if (stopped) throw gone(); programs.set(id, p);
+      await ask('run', { id, command, args: [...args], folder, env: env && { ...env }, size: size && { cols: size.cols ?? 80, rows: size.rows ?? 24 } });
+      await p.born; return p.program;
+    },
+    onPort(fn) { const f = (x) => fn(x); onPorts.add(f); tell('hearPorts'); return () => { onPorts.delete(f); }; },
+    onPageError(fn) { const f = (x) => fn(x); onErrors.add(f); return () => { onErrors.delete(f); }; },
+    onLink(fn) { const f = (a) => fn(a); links.add(f); return () => { links.delete(f); }; },
+    files: {
+      read: (path) => ask('read', path),
+      write: async (path, data) => ask('write', path, typeof data === 'string' ? data : bytes(data)),
+      list: (path) => ask('list', path), makeFolder: (path) => ask('makeFolder', path),
+      rename: (from, to) => ask('rename', from, to), remove: (path) => ask('remove', path),
+      watch(path, fn) { const id = ++number; watchers.set(id, fn); tell('watch', id, path); return () => { watchers.delete(id); tell('unwatch', id); }; },
+    },
+    // `without`: names in the home folder that are left out, and left alone
+    async save({ without = [] } = {}) { const { pieces, fresh } = await ask('save', [...without]); for (const { number, blob } of fresh) kept.set(number, blob); if (fresh.length) { const here = new Set(pieces); for (const k of [...kept.keys()]) if (!here.has(k)) kept.delete(k); } return pieces.map((n) => kept.get(n)); },
+    async restore(pieces, { without = [] } = {}) {
+      const all = (pieces instanceof Blob || ArrayBuffer.isView(pieces) || pieces instanceof ArrayBuffer ? [pieces] : [...pieces]).map((p) => p instanceof Blob ? p : new Blob([p])), one = new Blob(all), at = new Map(); let n = 0; for (const p of all) { at.set(n, p); n += p.size; }
+      const found = await ask('restore', one, [...without]); kept.clear(); for (const { number, from, to } of found.pieces) { const p = at.get(from); kept.set(number, p?.size === to - from ? p : one.slice(from, to)); }
+    },
+    addToPages: (script) => ask('addToPages', String(script)),
+    async stop() { over_(); },
+  };
+  function over_() {
+      if (stopped) return; stopped = true; house.end(); globalThis.removeEventListener('message', heard); for (const f of frames.values()) f.remove(); frames.clear();
+      for (const p of programs.values()) p.hear({ ended: 137 }); for (const a of answers.values()) a.no(gone()); answers.clear();
+  }
+}
