@@ -1,6 +1,6 @@
 // The tree of files, open files, pipes and terminals in shared memory: what the kernel of Linux does in C.
 // Every function here is one change. On failure it throws an Errno, and nothing has changed.
-import { makeMemory, Errno, fail, ROOT, KEPT, STRAY, BOXES, S_MAIN, S_THREADS, NEXT_PID, WATCHES, FD_DIR, SLOT0, SLOT_SIZE, S_PID, S_STATE, S_FDS, S_TTY, S_CWD, S_COUNT, S_WRITING, RUNNING } from './memory.js';
+import { makeMemory, Errno, fail, ROOT, KEPT, STRAY, BOXES, SAVING, S_MAIN, S_THREADS, NEXT_PID, WATCHES, FD_DIR, SLOT0, SLOT_SIZE, S_PID, S_STATE, S_FDS, S_TTY, S_CWD, S_COUNT, S_WRITING, RUNNING } from './memory.js';
 
 export const S_IFMT = 0o170000, S_IFREG = 0o100000, S_IFDIR = 0o040000, S_IFLNK = 0o120000, S_IFCHR = 0o020000, S_IFIFO = 0o010000, S_IFSOCK = 0o140000;
 export const O_CREAT = 0o100, O_EXCL = 0o200, O_TRUNC = 0o1000, O_APPEND = 0o2000, O_NONBLOCK = 0o4000, O_DIRECTORY = 0o200000, O_NOFOLLOW = 0o400000;
@@ -19,6 +19,8 @@ const W_NEXT = 2, W_SLOT = 3, W_INODE = 4, W_DEEP = 5, W_ID = 6;
 export const DEV_NULL = 1, DEV_TTY = 2, DEV_ZERO = 3, DEV_RANDOM = 4;
 // What has happened to an inode since the last save: itself, that it is new, and something further down
 export const N_SELF = 1, N_NEW = 2, N_BELOW = 4;
+// Whether the save knows it by its address. Then the address isn't given to anything else before the save has let go of it
+const N_KNOWN = 8;
 const TOMB = 1, PATH_MAX = 4096;
 
 const date = Date.now, { stringify } = JSON;                 // kept before a program can replace them
@@ -106,10 +108,12 @@ export function makeSystem(sab, me, pid, dead) {
     touch(inode); touch(dir, N_MTIME); soil(dir); forget(inode);
   }
   function forget(n) {                                      // gives everything back once there is no name and nobody has it open
-    const I = m.I; if (I[n + N_LINKS] > 0 || I[n + N_OPENS] > 0) return;
-    if (isDir(n) || type(n) === S_IFLNK) free(I[n + N_TABLE]); else if (type(n) === S_IFREG) for (let i = I[n + N_EXT] - 1; i >= 0; i--) free(I[extent(n, i)]);
-    if (type(n) === S_IFREG) free(I[n + N_EXTAB]);
-    free(n);
+    const I = m.I; if (I[n + N_LINKS] > 0 || I[n + N_OPENS] > 0) return; if (!(I[n + N_NEWS] & N_KNOWN)) { empty(n); free(n); return; }
+    if (I[SAVING]) set(SAVING, 2); else empty(n);           // what is being saved right now stays until that is done
+  }
+  function empty(n) {
+    const I = m.I; if (isDir(n) || type(n) === S_IFLNK) { const t = I[n + N_TABLE]; set(n + N_TABLE, 0); free(t); return; } if (type(n) !== S_IFREG) return;
+    for (let i = I[n + N_EXT] - 1; i >= 0; i--) free(I[extent(n, i)]); const more = I[n + N_EXTAB]; set(n + N_EXT, 0); set(n + N_EXTAB, 0); setSize(n, 0); free(more);
   }
   const hold = (n) => set(n + N_OPENS, m.I[n + N_OPENS] + 1);
   const letGo = (n) => { set(n + N_OPENS, m.I[n + N_OPENS] - 1); forget(n); };
@@ -478,25 +482,33 @@ export function makeSystem(sab, me, pid, dead) {
   sys.keep = (name, data) => { try { tx(() => { const [b, at] = keyed(name); if (at || m.available() - data.length < (512 << 20)) return; const n = newInode(S_IFREG | 0o600); enter(m.I[KEPT], b, 0, b.length, n); writeAt(n, 0, data, 0, data.length); }); } catch (e) { if (!(e instanceof Errno)) throw e; } };
 
   // ---- For save.js, which goes through the tree by the numbers of its inodes
+  // The kernel is never ended in the middle of something, so what it notes here for itself doesn't go through the journal
+  const known = (n) => { m.I[n + N_NEWS] = N_KNOWN; }, nameless = (n) => m.I[n + N_LINKS] === 0 && m.I[n + N_OPENS] === 0;
+  const putOne = (dir, name, mode, mtime, data) => {
+    const b = toBytes(name), at = find(dir, b, 0, b.length); if (!b.length || b.includes(SLASH) || name === '.' || name === '..') fail('EINVAL');
+    let n = at ? m.I[at + 1] : 0; const kind = mode & S_IFMT;
+    if (n && kind === S_IFDIR && isDir(n)) { set(n + N_MODE, mode); soil(n); return n; }
+    if (n) { if (isDir(n) && m.I[n + N_COUNT]) fail('EISDIR'); drop(dir, at); }
+    if (typeof data === 'number') { enter(dir, b, 0, b.length, data); return data; }      // another name for a file that is there already
+    n = newInode(mode); if (kind === S_IFLNK) set(n + N_TABLE, newName(toBytes(data))); enter(dir, b, 0, b.length, n);
+    if (kind === S_IFREG && data?.length) writeAt(n, 0, data, 0, data.length); if (mtime !== undefined) setTime(n + N_MTIME, mtime); return n;
+  };
   sys.saving = {
-    inode: (path) => tx(() => must(path)), news: (n) => m.I[n + N_NEWS],
-    stray: () => tx(() => { const s = m.I[STRAY]; if (s) set(STRAY, 0); return s; }),
-    // What a folder holds: [name, inode, mode, news, links, size, mtime], in the order of the bytes of their names
-    list: (n) => tx(() => { const I = m.I, t = I[n + N_TABLE], r = []; if (t) for (let i = 0, p = t + 2; i < I[t + 1]; i++, p += 3) if (I[p] !== 0 && I[p] !== TOMB) { const x = I[p + 1]; r.push([nameText(I[p + 2]), x, I[x + N_MODE], I[x + N_NEWS], I[x + N_LINKS], type(x) === S_IFREG ? sizeOf(x) : 0, getTime(x + N_MTIME)]); } return r.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0); }),
-    about: (n) => tx(() => ({ mode: m.I[n + N_MODE], mtime: getTime(n + N_MTIME), size: type(n) === S_IFREG ? sizeOf(n) : 0 })),
-    target: (n) => tx(() => nameText(m.I[n + N_TABLE])),
+    inode: (path) => must(path), news: (n) => m.I[n + N_NEWS] & 7, know: known, atOnce: tx,
+    stray: () => { const s = m.I[STRAY]; m.I[STRAY] = 0; return s; },
+    // Looks at a folder and ticks off what is new: its mode and time, and [name, inode, mode, news, size, mtime or where a link leads] of all in it, in the order of the bytes of their names
+    take: (n, without) => { const I = m.I, t = I[n + N_TABLE], r = []; known(n); if (t) for (let i = 0, p = t + 2; i < I[t + 1]; i++, p += 3) if (I[p] !== 0 && I[p] !== TOMB) {
+      const x = I[p + 1], name = nameText(I[p + 2]), kind = type(x), was = I[x + N_NEWS] & 7; if (without.includes(name)) continue; if (kind === S_IFDIR) I[x + N_NEWS] = was | N_KNOWN; else if (kind === S_IFREG) known(x); else I[x + N_NEWS] = 0;
+      if (kind === S_IFDIR || kind === S_IFREG || kind === S_IFLNK) r.push([name, x, I[x + N_MODE], was, kind === S_IFREG ? sizeOf(x) : 0, getTime(x + N_MTIME), kind === S_IFLNK ? nameText(I[x + N_TABLE]) : undefined]);
+    } return { mode: I[n + N_MODE], mtime: getTime(n + N_MTIME), list: r.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0) }; },
+    size: (n) => tx(() => sizeOf(n)),
     read: (n, pos, to, off, len) => tx(() => readAt(n, pos, to, off, len)),
-    clear: (n, which = 7) => tx(() => { const v = m.I[n + N_NEWS]; if (v & which) set(n + N_NEWS, v & ~which); }),
-    // Puts something into a folder, in place of what has that name. A folder that is there stays, with what is in it
-    put: (dir, name, mode, mtime, data) => tx(() => {
-      const b = toBytes(name), at = find(dir, b, 0, b.length); if (!b.length || b.includes(SLASH) || name === '.' || name === '..') fail('EINVAL');
-      let n = at ? m.I[at + 1] : 0; const kind = mode & S_IFMT;
-      if (n && kind === S_IFDIR && isDir(n)) { set(n + N_MODE, mode); soil(n); return n; }
-      if (n) { if (isDir(n) && m.I[n + N_COUNT]) fail('EISDIR'); drop(dir, at); }
-      if (typeof data === 'number') { enter(dir, b, 0, b.length, data); return data; }      // another name for a file that is there already
-      n = newInode(mode); if (kind === S_IFLNK) set(n + N_TABLE, newName(toBytes(data))); enter(dir, b, 0, b.length, n);
-      if (kind === S_IFREG && data?.length) writeAt(n, 0, data, 0, data.length); if (mtime !== undefined) setTime(n + N_MTIME, mtime); return n;
-    }),
+    letGo: (n) => tx(() => { m.I[n + N_NEWS] &= ~N_KNOWN; if (nameless(n)) forget(n); }),
+    begin: () => tx(() => set(SAVING, 1)),
+    // `all` gives what is known. What has lost its last name meanwhile gives back its contents
+    end: (all) => { if (tx(() => { const s = m.I[SAVING]; set(SAVING, 0); return s; }) === 2) for (const n of all()) tx(() => { if (nameless(n)) empty(n); }); },
+    // Puts something into a folder, in place of what has that name, and knows it. A folder that is there stays, with what is in it
+    put: (dir, name, mode, mtime, data) => tx(() => { const n = putOne(dir, name, mode, mtime, data); m.I[n + N_NEWS] |= N_KNOWN; return n; }),
     add: (n, data) => { for (let d = 0; d < data.length; d += 8 << 20) tx(() => writeAt(n, sizeOf(n), data, d, Math.min(8 << 20, data.length - d))); },
     time: (n, mtime) => tx(() => { setTime(n + N_MTIME, mtime); }),
   };

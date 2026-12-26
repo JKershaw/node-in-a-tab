@@ -5,7 +5,7 @@ export const MAX_BYTES = 2 ** 31, FIRST_BYTES = 8 << 20;
 export const SLOTS = 256, SLOT0 = 64, SLOT_SIZE = 16;
 // Header
 const LOCK = 1, JLEN = 2, HEAP_END = 3, PAGES = 4, ORDERS = 5, FREE_MB = 6;
-export const ROOT = 7, NEXT_PID = 8, WATCHES = 9, FD_DIR = 10, NEXT_TTY = 11, KEPT = 12, STRAY = 13, BOXES = 14;
+export const ROOT = 7, NEXT_PID = 8, WATCHES = 9, FD_DIR = 10, NEXT_TTY = 11, KEPT = 12, STRAY = 13, BOXES = 14, SAVING = 15;
 const LISTS = 16, JOURNAL = 8192, JMAX = 100000, HEAP = 1 << 18;     // the heap begins at 1 MB
 // A slot: one running program. Slot 0 is the kernel.
 export const S_PID = 0, S_STATE = 1, S_BELL = 2, S_HEAD = 3, S_TAIL = 4, S_FDS = 5, S_SIG = 6, S_TTY = 8, S_UMASK = 9, S_COUNT = 10, S_CWD = 11, S_WRITING = 12, S_MAIN = 13, S_THREADS = 14;     // S_MAIN: for a thread the slot of its program, whose files, folder and terminal it shares

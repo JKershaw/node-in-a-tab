@@ -9,4 +9,4 @@ One tree of folders and files in memory that all programs share.
 - `/tmp`, `/dev/null`, `/dev/stdin`, `/dev/stdout`, `/dev/stderr` and `/dev/tty` are there. `/proc` isn't, except `/proc/self/fd`.
 - The page can read, write, list and watch the same files through the [calls](calls.md). It isn't allowed to sleep, so the kernel does it for it.
 - When memory is used up, writing fails with `ENOSPC`, and everything goes on.
-- Nothing is kept by itself when the tab closes. `save` and `restore` give the files in pieces to whoever uses this. Only the pieces that changed are made anew.
+- Nothing is kept by itself when the tab closes. `save` and `restore` give the files in pieces to whoever uses this. Only the pieces that changed are made anew. Programs go on while that is done. So what `save` gives is the home folder with the names that it had at one moment, and can always be brought back. A file that a program is writing into right then can have a part of its new contents, as after a power cut, and the next `save` has all of it.
