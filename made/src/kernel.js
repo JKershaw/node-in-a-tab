@@ -9,7 +9,7 @@ import { makePages } from './pages.js';
 import { makeSaving } from './save.js';
 
 let part, get, sys, m, sab, given, home, base, programUrl, spare = null, runNumber = 0, watchNumber = 0, ports, pages, saving, stayed = 0, hearing = false;
-const programs = new Map(), bySlot = [], packs = new Map(), runs = new Map(), wants = new Map();
+const programs = new Map(), bySlot = [], packs = new Map(), runs = new Map(), wants = new Map(), asking = new Map();
 // The page that uses all this. Where the kernel lives in a frame of its own, it speaks with the page over a port that comes with the start
 let line_ = self; const tell = (x, move) => line_.postMessage(x, move);
 const files_ = new Map();                                    // what the page is to fetch for us, because only it is where our own files are
@@ -183,6 +183,13 @@ function answer(q) {
       case 'hand': { const to = programs.get(q.to); if (!to || to.ended) fail('EPIPE'); const { kind, own, peer } = q; m.post(to.slot, { t: 'handed', from: p.pid, kind, own, peer, ...(kind === 'server' ? { port: ports.share(q.port, p, to) } : { fd: sys.give(p.slot, q.fd, to.slot, -1) }) }); return back({}); }
       case 'programs': return back({ list: visible().map((x) => ({ ...q.env && { env: x.env }, pid: x.pid, ppid: x.parent, group: x.group, tty: x.tty ? sys.tty.get(x.tty).number : 0, args: x.args, since: x.since })) });
       case 'link': tell({ link: q.address }); return back({});
+      // A host refuses web pages, and may the relay have it? The page is asked once, however many wait
+      case 'refused': {
+        if (sys.recall('relay:' + q.host)) return back({ yes: true });
+        const reply = (yes) => { if (!p.ended) back({ yes }); }, waiting = asking.get(q.host); if (waiting) waiting.push(reply); else { asking.set(q.host, [reply]); tell({ refused: q.host, of: p.run.id }); } return;
+      }
+      // Told of once a second at most for each host and program
+      case 'noAnswer': { const last = (p.run.unanswered ??= new Map()); if (Date.now() - (last.get(q.host) ?? -1000) < 1000) return; last.set(q.host, Date.now()); tell({ noAnswer: { host: q.host, why: q.why }, of: p.run.id }); return; }
     }
   } catch (e) { if (!(e instanceof Errno)) throw e; back({ error: e.code }); }
 }
@@ -281,6 +288,7 @@ const calls = {
   remove(path) { sys.removeAll(full(path)); },
   save: (without) => saving.save(home, without), restore: (blob, without) => saving.restore(home, blob, without),
   watch(id, path) { const w = { id, path: full(path) }; wants.set(id, w); look(w); },
+  refused(host, yes) { if (yes) sys.keep('relay:' + host, new Uint8Array([1]), true); const waiting = asking.get(host) ?? []; asking.delete(host); for (const reply of waiting) reply(yes); },
   hearPorts() { hearing = true; ports.listening(); },
   line(port, channel) { pages.line(port, channel); },
   addToPages(script) { pages.add(script); },

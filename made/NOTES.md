@@ -6,12 +6,15 @@ Packs: node, storage
 ## Begun for version 6 (26 December 2026)
 
 - **`node:wasi`** is `src/layer/wasi.js`. Compared with real Node 22 by a C program and two threads on shared memory. `proc_exit` without `returnOnExit`, in a thread, ends only the thread.
-- **Tools in machine code** are in `src/machine.js`: esbuild is started as `esbuild-wasm` (`exec.js`), rollup and lightningcss are swapped at `process.dlopen`. Two files of npm are changed as it is unpacked; a new npm has to still have those lines.
+- **Tools in machine code** are in `src/machine.js`: esbuild is started as `esbuild-wasm` (`exec.js`), rollup and lightningcss are swapped at `process.dlopen`. A few files of npm are changed as it is unpacked (`NPM` in `machine.js`); a new npm has to still have those lines.
+- **Which optional packages are left out:** those for linux and x64 that every package asking for them lists as optional. One that somebody needs outright is fetched, also if that somebody is optional itself. pnpm and yarn are as the registry gives them: they fetch everything, and keep their caches in the home folder.
+- **The cache** goes to `/tmp/.npm` only where no layer of npm's settings has named one. npm hands `npm_config_cache=~/.npm` to everything it starts, named or not, so that value in the environment doesn't count as naming it.
 - **Open: esbuild's `serve`.** `esbuild-wasm` refuses it. It would take a server of our own that speaks esbuild's protocol.
 - **`esbuild-wasm` loses what goes into a file**, also on real Node. The starter makes `process.stdout` first, which prevents it.
 - **`port.ref()`** without a listener keeps a program alive. emnapi (rolldown) counts on it.
 - **A relay's `ask()`** goes from the module's worker over a port through the kernel to the page, so a sleeping program doesn't hold it up.
 - **Trying here:** `npm test` stops at two checks of `lines.cjs` where `/tmp` can't be written, so run the other files one by one.
+- **Trying here, 27 December:** the sandbox's proxy wants a password, which Chromium doesn't take from `HTTPS_PROXY`, and it signs HTTPS with an authority of its own. Without a way round both, the registry looks as if it refuses web pages. A local forwarder that adds the password, and `--ignore-certificate-errors-spki-list` for that authority's key, did it. For `test/refused.cjs` every `*_proxy` is taken away instead, `http_proxy` too.
 
 Node in a tab, versions 1 to 5: programs, the kernel, the files and terminals; then ports and the pages that programs serve; then the web and npm; then everything that Harbour OS stands on; and now Claude Code, all of `crypto`, and a page that outlives its programs when they use up the memory. Version 6 is next. What Harbour OS itself needed, and the trial with Claude Code, are in its `runtime/`.
 
@@ -22,6 +25,7 @@ Node in a tab, versions 1 to 5: programs, the kernel, the files and terminals; t
     node test/save.mjs 5             # thousands of random changes, saved and brought back. The number is the seed
     node test/pages.cjs 'cookies'    # only the checks for versions 2 and 3 with that in their name (lines.cjs: those for version 1)
     node test/relay.cjs 'fails'      # only the checks for the relay with that in their name. It brings a stand-in for the relay and for GitHub
+    node test/refused.cjs 'POST'     # `refused` and `onNoAnswer`, against made-up hosts that refuse in different ways. It needs `openssl`
     npm run node-tests               # Node's own tests (NODE_SOURCE, ONLY, FAILED, AT_ONCE, TEST_SECONDS, CPUS): node-tests.txt and .json
     npm run measure                  # the numbers that the pages name: measured.txt, and those of a home folder of 200 MB
     node tools/stress.cjs 40         # many programs at once, some ended in the middle
@@ -98,6 +102,7 @@ The kernel takes the lock, marks the slot as ended, and lets go. After that the 
 `src/save.js`. The kernel does it, one piece after another, and answers others in between.
 
 - **What changed is known at once.** Each inode has a word that says that it has changed, that it is new, or that something below it has. Whoever changes something writes it, up to the first folder that has the mark already (`soil` in `files.js`). So saving goes only where something is, and never through the whole tree. A file that has lost the name that its inode knows sets a flag, and then everything is gone through once.
+- **Tried with programs writing all the while** (27 December): `test/save-busy.mjs`, and once more with a check that the save after the last write is exactly what is there.
 - **Everything is looked at in one moment**, with the lock held (`atOnce`), and what each folder held then is kept as JSON. Making the pieces takes longer, and programs go on meanwhile. They only ever change what the next save is about.
 - **What the save knows keeps its address** (`N_KNOWN`). An inode that programs have deleted stays as an empty shell until the save has seen that it is gone, and during a save (`SAVING`) even with its contents. Before that, on the 26th of December 2026, its block was given to something else and the save still took it for the old one. Then what was saved lacked a folder, or a file seemed to have hundreds of gigabytes and the kernel stood still reading it. It happened once in about thirty runs on a computer with two processors. `test/save-busy.mjs` finds it within a second.
 - When a save fails, everything is made anew the next time, because nobody has got the pieces that were ready.
@@ -124,6 +129,10 @@ The kernel takes the lock, marks the slot as ended, and lets go. After that the 
 - What came before an error is read first. A program that isn't reading hears of the error when it writes.
 - `connect` is told the host and not the `servername`. So the certificate that a program sees names the host, and another `servername` fails with `ERR_TLS_CERT_ALTNAME_INVALID`.
 - What the module does wrong beside its connections goes to the console of the browser, and doesn't end the program.
+- **A host that `refused` lets onto the list** is noted in shared memory (`sys.keep`), so all programs see it at once. The kernel asks the page, once for each host at a time.
+- **A connection that was the browser's changes over** (`change` in `outside.js`): the bytes of the request, kept as the program wrote them, are the first that the relay gets. A connection that is kept alive does this with its next request.
+- **Never twice.** A page can't tell whether the browser's own question (the preflight) was refused, or only the answer after it. So before a request that changes something and that the browser asks about, to a host that hasn't answered this program yet, a `HEAD` with the same headers goes first. If that is refused, the page is asked, and on `true` the request goes through the relay and no other way. After a request that the browser has sent, only `GET` and `HEAD` are sent again. All this only where `refused` is given.
+- The registry is never asked about: it allows web pages, and what it refuses is a header or a call of npm's own.
 - Tried with a stand-in that passes bytes through a WebSocket: to a real `git http-backend` (clone, commit, push), and to the real npm registry (`npm install express`, 3.8 s). The real github.com couldn't be reached from there, and no module with rustls was there to be tried.
 
 ## `git` and GitHub

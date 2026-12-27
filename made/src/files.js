@@ -479,7 +479,7 @@ export function makeSystem(sab, me, pid, dead) {
   // ---- What was worked out once and may help the next program: a folder that has no path. It never takes the last 512 MB
   const keyed = (name) => { const b = toBytes(name); return [b, find(m.I[KEPT], b, 0, b.length)]; };
   sys.recall = (name) => tx(() => { const [, at] = keyed(name); if (!at) return undefined; const n = m.I[at + 1], b = new Uint8Array(sizeOf(n)); readAt(n, 0, b, 0, b.length); return b; });
-  sys.keep = (name, data) => { try { tx(() => { const [b, at] = keyed(name); if (at || m.available() - data.length < (512 << 20)) return; const n = newInode(S_IFREG | 0o600); enter(m.I[KEPT], b, 0, b.length, n); writeAt(n, 0, data, 0, data.length); }); } catch (e) { if (!(e instanceof Errno)) throw e; } };
+  sys.keep = (name, data, needed) => { try { tx(() => { const [b, at] = keyed(name); if (at || (!needed && m.available() - data.length < (512 << 20))) return; const n = newInode(S_IFREG | 0o600); enter(m.I[KEPT], b, 0, b.length, n); writeAt(n, 0, data, 0, data.length); }); } catch (e) { if (!(e instanceof Errno)) throw e; } };
 
   // ---- For save.js, which goes through the tree by the numbers of its inodes
   // The kernel is never ended in the middle of something, so what it notes here for itself doesn't go through the journal

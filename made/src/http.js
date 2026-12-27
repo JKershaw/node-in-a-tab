@@ -42,6 +42,7 @@ export function makeReader(on, { requests = false, asked = 'GET' } = {}) {
     // The other side has hung up. Gives whether that was the right moment
     finish() { if (state === 'close') { over(); return true; } return state === 'head' && !head; },
     get started() { return head !== null || state !== 'head'; },
+    get rest() { return have.length; },                       // bytes that have been fed and belong to what comes next
   };
   return reader;
 }

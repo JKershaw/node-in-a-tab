@@ -13,13 +13,13 @@ function install(require, module) {                        // both are handed in
   'use strict';
   const fs = require('node:fs'), path = require('node:path'), { execFileSync } = require('node:child_process');
   module.exports = (name, version, tool) => {
-    const cache = process.env.npm_config_cache || path.join(require('node:os').homedir(), '.npm');
+    const usual = path.join(require('node:os').homedir(), '.npm'), cache = process.env.npm_config_cache || usual;
     const at = path.join(cache, '_wasm', `${name.replace('/', '+')}@${version}`), there = (d) => fs.existsSync(path.join(d, 'node_modules', name, 'package.json'));
     if (!there(at)) {
       const part = `${at}.part-${process.pid}`, env = { ...process.env }; for (const k in env) if (/^npm_config_(global|location|workspaces?|include_workspace_root)$/i.test(k)) delete env[k];
       fs.rmSync(part, { recursive: true, force: true }); fs.mkdirSync(part, { recursive: true });
       try {
-        execFileSync('/usr/bin/npm', ['install', `${name}@${version}`, '--prefix', part, '--cache', cache, '--no-save', '--no-package-lock', '--ignore-scripts', '--no-audit', '--no-fund', '--no-update-notifier', '--loglevel=error'], { cwd: part, env, stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' });
+        execFileSync('/usr/bin/npm', ['install', `${name}@${version}`, '--prefix', part, ...(cache === usual ? [] : ['--cache', cache]), '--no-save', '--no-package-lock', '--ignore-scripts', '--no-audit', '--no-fund', '--no-update-notifier', '--loglevel=error'], { cwd: part, env, stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8' });
         if (!there(at)) fs.renameSync(part, at);
       } catch (e) {
         if (!there(at)) throw new Error(`${tool} can't start: ${name}@${version}, its version for the browser, could not be fetched. ${String(e.stderr || e.message).trim().split('\n').slice(0, 3).join(' ')}`);
@@ -51,8 +51,8 @@ export function esbuildVersion(sys, file) {
 export const NPM = {
   // Packages for wasm32 as well, unless somebody has named a processor
   'node_modules/npm-install-checks/lib/index.js': ['const cpuOk = target.cpu ? checkList(cpu, target.cpu) : true', "const cpuOk = target.cpu ? checkList(cpu, target.cpu) || (!environment.cpu && [].concat(target.cpu).includes('wasm32')) : true"],
-  // And no machine code that somebody can do without, except where something stands in its place: it would be megabytes for nothing
-  'node_modules/@npmcli/arborist/lib/arborist/build-ideal-tree.js': ["      if (node.optional && !node.inert) {\n        // Mark any optional packages we can't install as inert.", `      if (node.optional && !node.inert && !cpu && !os && String(node.package.cpu) === 'x64' && String(node.package.os) === 'linux' &&
+  // And no machine code that is in somebody's optionalDependencies, except where something stands in its place: it would be megabytes for nothing
+  'node_modules/@npmcli/arborist/lib/arborist/build-ideal-tree.js': ["      if (node.optional && !node.inert) {\n        // Mark any optional packages we can't install as inert.", `      if (node.optional && !node.inert && !cpu && !os && String(node.package.cpu) === 'x64' && String(node.package.os) === 'linux' && [...node.edgesIn].every((e) => e.optional) &&
           !${JSON.stringify(['@esbuild/linux-x64', ...Object.keys(STANDS)])}.includes(node.packageName)) {
         for (const each of optionalSet(node)) {
           each.inert = true
@@ -60,8 +60,12 @@ export const NPM = {
       }
       if (node.optional && !node.inert) {
         // Mark any optional packages we can't install as inert.`],
-  // What was downloaded isn't part of anybody's work, so it isn't in the home folder, which is what gets saved
-  'node_modules/@npmcli/config/lib/definitions/definitions.js': ["flatOptions.cache = join(obj.cache, '_cacache')", "flatOptions.cache = join(obj.cache === join(require('node:os').homedir(), '.npm') ? '/tmp/.npm' : obj.cache, '_cacache')"],
+  // What was downloaded isn't part of anybody's work, so it isn't in the home folder, which is what gets saved. A cache that somebody has
+  // named stays where they said. npm tells what it starts where its cache is, also if nobody has named one, so that doesn't count as naming
+  'node_modules/@npmcli/config/lib/index.js': ['    this.#flatOptions.nodeBin = this.execPath\n', `    if (!['builtin', 'global', 'user', 'project', 'cli'].some((w) => Object.hasOwn(this.data.get(w).data, 'cache')) &&
+        this.#flatOptions.cache === join(require('node:os').homedir(), '.npm', '_cacache')) this.#flatOptions.cache = '/tmp/.npm/_cacache'
+    this.#flatOptions.nodeBin = this.execPath
+`],
   // When npm last asked for a newer npm is noted beside its cache. It stays at home, or it would ask and tell every time
   'lib/cli/update-notifier.js': ["resolve(npm.flatOptions.cache, '../_update-notifier-last-checked')", "resolve(npm.cache, '_update-notifier-last-checked')"],
 };

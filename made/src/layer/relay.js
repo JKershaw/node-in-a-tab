@@ -63,7 +63,8 @@ function besideTheModule() {
 
 export function makeRelay(L) {
   // Kept before Node's library replaces them
-  const { sys, uv, symbols, Errno } = L, { Worker, Blob, URL, MessageChannel, setTimeout, clearTimeout, console } = globalThis, { hosts = [], module } = L.data.relay ?? {};
+  const { sys, uv, symbols, Errno } = L, { Worker, Blob, URL, MessageChannel, setTimeout, clearTimeout, console } = globalThis, { hosts = [], module, asks = false } = L.data.relay ?? {};
+  const plain = (host) => host.toLowerCase().replace(/\.$/, ''), listed = (host) => hosts.includes(plain(host)) || (asks && !!sys.recall('relay:' + plain(host)));
   const lines = new Map(); let port, number = 0, extra;
   // The text of the file that NODE_EXTRA_CA_CERTS named when the program started. It is read once, as Node does
   const certificates = () => { if (extra === undefined) { extra = null; if (L.extraCerts) try { extra = L.decodeUtf8(sys.readFile(L.extraCerts)); } catch { /* there is none */ } } return extra; };
@@ -77,16 +78,17 @@ export function makeRelay(L) {
     port.postMessage(x, list ?? []);
   };
 
-  // One connection. `fd` is our end of it, `handle` the program's, `wrap` what the library sees, and `opened` is called when the module has made it
+  // One connection. `fd` is our end of it, `handle` the program's, `wrap` what the library sees, and `opened` is called when the module has made it.
+  // A connection that was the browser's until now brings `before`, what the program has yet to get, and `first`, what it has said already
   class Line {
-    constructor({ fd, handle, wrap, host, opened }) {
-      Object.assign(this, { fd, handle, wrap, opened, id: ++number, out: [], unsaid: 0, open: false, deaf: false, ended: false, shut: false, over: false, failed: undefined });
+    constructor({ fd, handle, wrap, host, opened, before, first }) {
+      Object.assign(this, { fd, handle, wrap, opened, first, switched: !!first, id: ++number, out: (before ?? []).map((b) => [b, 0]), unsaid: 0, open: false, deaf: false, ended: false, shut: false, over: false, failed: undefined });
       lines.set(this.id, this); post({ id: this.id, host, certificates: certificates() }); this.look = () => { if (!this.over) this.push(); if (!this.over) this.read(); }; L.poll(this.look);
     }
     say(x, list) { post({ id: this.id, ...x }, list); }
     hear(x) {
       if (x.closed) return this.release(); if (x.took) { this.unsaid -= x.took; this.moved = true; } if (this.over) return;
-      if (x.open) { this.open = true; this.opened(); } else if (x.bytes) this.out.push([x.bytes, x.bytes.length]); else if (x.end) this.ended = true;
+      if (x.open) { this.open = true; for (const b of this.first ?? []) { const c = b.slice(); this.unsaid += c.length; this.say({ bytes: c }, [c.buffer]); } this.first = undefined; this.opened?.(); } else if (x.bytes) this.out.push([x.bytes, x.bytes.length]); else if (x.end) this.ended = true;
       else if (x.error) { this.failed = Object.assign(new Error(x.error.message), { code: x.error.code ?? 'ECONNREFUSED' }); if (uv[this.failed.code]) this.failed.errno = uv[this.failed.code]; this.unsaid = 0; }
       L.poke();
     }
@@ -107,7 +109,8 @@ export function makeRelay(L) {
       }
       if (this.left) { if (this.deaf || this.failed) return this.leave('close'); return this.hold(); }
       // As with a real connection, the program first gets what had come before it failed. One that isn't reading hears of it when it writes
-      if (this.failed && (wrote ? !this.handle.waiting() : !this.out.length && !this.handle.hasPendingRead())) this.fail();
+      // One that was switched over, and never got through, has said its request already and waits for the answer
+      if (this.failed && ((this.switched && !this.open) || (wrote ? !this.handle.waiting() : !this.out.length && !this.handle.hasPendingRead()))) this.fail();
     }
     fail() { const s = this.wrap[symbols.owner_symbol], e = this.failed; this.stop(); L.push(() => { if (s && !s.destroyed && typeof s.destroy === 'function') s.destroy(e); sys.close(this.fd); }); lines.delete(this.id); }
     stop() { this.over = true; this.out = []; L.unpoll(this.look); }
@@ -122,5 +125,7 @@ export function makeRelay(L) {
     }
     release() { clearTimeout(this.timer); if (this.held) { this.held = false; lines.delete(this.id); L.unref(); } }
   }
-  return { has: (host) => hosts.includes(host), take: (x) => new Line(x) };
+  // Asks the page that has called `start` whether a host that refuses web pages may go through the relay from now on
+  const refused = (host) => new Promise((ok) => { if (!asks) return ok(false); L.ask({ q: 'refused', host: plain(host) }, (x) => ok(!!x.yes)); });
+  return { has: listed, asks, refused, take: (x) => new Line(x) };
 }

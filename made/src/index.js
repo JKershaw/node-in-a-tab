@@ -49,7 +49,7 @@ export async function start({ name = 'user', onStage = () => {}, relay, pages } 
   onStage('Starting the kernel.');
   const folder = new URL('./', import.meta.url), fetched = async (f) => { const r = await fetch(new URL(f, folder)); if (!r.ok) throw new Error(`${f} could not be loaded: the server answered ${r.status}.`); return r.arrayBuffer(); };
   const house = await makeHouse(where, fetched); let kernel = house.kernel, dead = false;
-  const answers = new Map(), programs = new Map(), watchers = new Map(), links = new Set(), onPorts = new Set(), onErrors = new Set(), frames = new Map(), open = new Set(), connected = new Map(), kept = new Map(), key = crypto.randomUUID();
+  const answers = new Map(), programs = new Map(), watchers = new Map(), links = new Set(), onPorts = new Set(), onErrors = new Set(), onUnanswered = new Set(), frames = new Map(), open = new Set(), connected = new Map(), kept = new Map(), key = crypto.randomUUID();
   let number = 0, stopped = false, started, told = Promise.resolve();
   const ready = new Promise((ok, no) => {
     const timer = setTimeout(() => no(new Error('Node did not start within 30 seconds. Loading it again may help, or a quicker connection.')), 29000);
@@ -62,8 +62,15 @@ export async function start({ name = 'user', onStage = () => {}, relay, pages } 
     try { port.postMessage(back); } catch (e) { port.postMessage({ error: { message: `what relay.answer gave can't be sent: ${e.message}` } }); }
     port.close();
   };
+  // A host that isn't on the list refuses web pages. Only `true` puts it there
+  const askRefused = async (host, run) => {
+    let yes = false; try { yes = await relay.refused({ host, program: programs.get(run)?.program ?? null }) === true; } catch (e) { reportError(e); }
+    tell('refused', host, yes);
+  };
   kernel.onmessage = ({ data: x, ports: [port] = [] }) => {
     if (x.relayAsks) return void answerRelay(x.question, port);
+    if (x.refused !== undefined) return void askRefused(x.refused, x.of);
+    if (x.noAnswer) { for (const fn of [...onUnanswered]) call(fn, { host: x.noAnswer.host, program: programs.get(x.of)?.program ?? null, why: x.noAnswer.why }); return; }
     if (x.id) { const a = answers.get(x.id); answers.delete(x.id); if (x.code) a.no(Object.assign(new Error(`${x.code}: ${x.text}${typeof x.where === 'string' ? `, '${x.where}'` : ''}`), { code: x.code }, typeof x.where === 'string' ? { path: x.where } : {})); else a.ok(x.value); }
     else if (x.run) programs.get(x.run)?.hear(x);
     else if (x.watch) { const fn = watchers.get(x.watch); if (fn) call(fn); }
@@ -74,7 +81,7 @@ export async function start({ name = 'user', onStage = () => {}, relay, pages } 
     else if (x.file) fetched(x.file).then((bytes) => kernel.postMessage({ file: x.file, bytes }, [bytes]), (e) => kernel.postMessage({ file: x.file, why: e.message }));
     else if (x.stage) onStage(x.stage); else if (x.started) started(); else if (x.failed) started(new Error(`Node can't start: ${x.failed}`));
   };
-  house.begin({ start: { name, key, relay: relay?.hosts ? { hosts: [...relay.hosts].map((h) => String(h).toLowerCase().replace(/\.$/, '')), module: relay.module && String(relay.module) } : undefined, origins: where && [where('PORT')] } });
+  house.begin({ start: { name, key, relay: relay ? { hosts: [...(relay.hosts ?? [])].map((h) => String(h).toLowerCase().replace(/\.$/, '')), module: relay.module && String(relay.module), asks: typeof relay.refused === 'function' } : undefined, origins: where && [where('PORT')] } });
   const gone = () => Object.assign(new Error(dead ? DIED : 'Node in a tab was stopped'), { code: 'ESRCH' });
   const ask = (call, ...args) => new Promise((ok, no) => { if (stopped) return no(gone()); const id = ++number; answers.set(id, { ok, no }); kernel.postMessage({ id, call, args }); });
   const tell = (call, ...args) => { if (!stopped) kernel.postMessage({ call, args }); };
@@ -130,6 +137,7 @@ export async function start({ name = 'user', onStage = () => {}, relay, pages } 
       await p.born; return p.program;
     },
     onPort(fn) { const f = (x) => fn(x); onPorts.add(f); tell('hearPorts'); return () => { onPorts.delete(f); }; },
+    onNoAnswer(fn) { const f = (x) => fn(x); onUnanswered.add(f); return () => { onUnanswered.delete(f); }; },
     onPageError(fn) { const f = (x) => fn(x); onErrors.add(f); return () => { onErrors.delete(f); }; },
     onLink(fn) { const f = (a) => fn(a); links.add(f); return () => { links.delete(f); }; },
     files: {
