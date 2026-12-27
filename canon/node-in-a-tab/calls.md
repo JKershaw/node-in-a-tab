@@ -11,6 +11,7 @@ What a page does with it. All of this is firm. These are the calls that Harbour 
 | `onLink(fn)` | `fn(address)` when a program runs `xdg-open` or `open` |
 | `files` | `read(path)` gives bytes, `write(path, data)` takes bytes or text, `list(path)` gives `{ name, folder }` for each thing, `makeFolder(path)`, `rename(from, to)`, `remove(path)`, `watch(path, fn)` |
 | `save()` and `restore(pieces)` | The home folder as a list of `Blob`s, and back. A piece in which nothing changed is the very same object as last time. From version 4 on |
+| `onNoAnswer(fn)` | `fn({ host, program, why })` when a program's request to another computer gets no answer. `why` is `refuses` if the host is there and refuses web pages, and `gone` if nobody is there. One host is told of once a second at most for each program. A request that then goes through the relay after all isn't told of |
 | `onPageError(fn)` | `fn({ port, kind, message, where })` when something goes wrong in a page that a program serves. `kind` is `error`, `promise` or `logged`, and `where` is the file and the line, such as `app.js:12`, if known |
 | `addToPages(script)` | Puts a script at the start of every page that programs serve from now on |
 | `stop()` | Ends everything. `start` works again without loading the page anew |
