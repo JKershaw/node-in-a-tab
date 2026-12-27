@@ -9,4 +9,18 @@ One tree of folders and files in memory that all programs share.
 - `/tmp`, `/dev/null`, `/dev/stdin`, `/dev/stdout`, `/dev/stderr` and `/dev/tty` are there. `/proc` isn't, except `/proc/self/fd`.
 - The page can read, write, list and watch the same files through the [calls](calls.md). It isn't allowed to sleep, so the kernel does it for it.
 - When memory is used up, writing fails with `ENOSPC`, and everything goes on.
-- Nothing is kept by itself when the tab closes. `save` and `restore` give the files in pieces to whoever uses this. Only the pieces that changed are made anew. Programs go on while that is done. So what `save` gives is the home folder with the names that it had at one moment, and can always be brought back. A file that a program is writing into right then can have a part of its new contents, as after a power cut, and the next `save` has all of it.
+
+## Keeping them
+
+Nothing is kept by itself when the tab closes. `save` gives the home folder in pieces to whoever uses this, and `restore` brings it back.
+
+- `save({ apart, without })` gives `{ pieces, apart }`. `pieces` is a list of `Blob`s with the home folder in them. A piece in which nothing changed is the very same object as last time, and only the others are made anew.
+- **`apart`** names folders that get pieces of their own, such as packages that can be fetched again. In the answer it is a list of `{ folder, pieces }`, one for each that is there, in the order in which they were named. `pieces` has nothing of them, not even their names.
+- **`without`** names folders and files that are in neither.
+- Both are lists of paths below the home folder, at any depth, such as `project/node_modules`. One that isn't there, or that lies inside another one that was named, counts as not named. A full path, and one that leads out of the home folder, fails with `EINVAL`, so that nobody believes that something was left out.
+- `restore({ pieces, apart, without })` takes what `save` gave. Any of `apart` can be missing, and then that folder isn't there and all the rest is. What `without` names is left alone if it is there already.
+- What was saved before there was `apart` comes back as well, as `{ pieces }`.
+- A change in a folder that is kept apart makes no piece of `pieces` anew, and the other way round. When a folder is named that wasn't named before, or no longer is, only what has to move is made anew, and a file of more than 1 MB outside of that folder never is.
+- A file with one name in such a folder and another one outside is kept in both places, and comes back as two files.
+- Programs go on while a save is made. So what `save` gives is the home folder with the names that it had at one moment, and can always be brought back. A file that a program is writing into right then can have a part of its new contents, as after a power cut, and the next `save` has all of it.
+- With 200 MB of packages kept apart, a save after a change to one small file takes no longer than in an empty home folder.
