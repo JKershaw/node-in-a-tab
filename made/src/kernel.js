@@ -103,6 +103,7 @@ function launch({ file, args, env, cwd, parent, run, tty, group, umask = 0o22, f
   let w = spare && (spare.ready || what.kind === 'node') ? spare : null;
   if (w) spare = null; else w = { worker: new Worker(programUrl) };
   p.worker = w.worker; programs.set(pid, p); bySlot[slot] = p;
+  tell({ born: { pid, parent: p.parent === 1 ? null : p.parent, command: p.args.join(' '), since: p.since } });
   listenTo(p);
   p.worker.onerror = (e) => { e.preventDefault?.(); if (p.ended) return; try { sys.give(slot, 2, 0, 900); sys.write(900, toBytes(`${e.message}\n`)); sys.close(900); } catch { /* it had none */ } end(p, 1, 0); };
   const go = () => p.worker.postMessage({ run: { slot, pid, ppid: p.parent, kind: what.kind, exe: what.exe, args: what.args, env: what.env, umask }, ...given });
@@ -129,7 +130,7 @@ function end(p, code, signal) {
   for (const t of [...programs.values()]) if (t.by === p) end(t, 1, 0);
   m.markEnded(p.slot);                                      // from here on it changes nothing
   p.worker.terminate(); ports.ended(p); p.asks?.close();
-  sys.closeSlot(p.slot); sys.freeSlot(p.slot); bySlot[p.slot] = undefined; programs.delete(p.pid);
+  sys.closeSlot(p.slot); sys.freeSlot(p.slot); bySlot[p.slot] = undefined; programs.delete(p.pid); if (!p.main) tell({ died: p.pid });
   if (p.main) { if (!p.by.ended) try { m.post(p.by.slot, { t: 'threadExit', number: p.number, code }); } catch { /* no room for it at all */ } return; }
   const parent = programs.get(p.heir ?? p.parent);
   if (parent) try { m.post(parent.slot, { t: 'exit', pid: p.pid, code, signal }); } catch { /* no room for it at all */ }
@@ -274,6 +275,7 @@ const calls = {
     }
     if (r.given) for (const fd of r.given) sys.close(fd);
     if (code !== undefined) { tell({ run: id, alive: true }); tell({ run: id, bytes: toBytes(why + (size ? '\r\n' : '\n')) }); tell({ run: id, ended: code }); runs.delete(id); if (r.tty) sys.tty.unref(r.tty); else { sys.close(r.in); sys.close(r.out); } }
+    return r.main?.pid ?? sys.newPid();                      // one that couldn't be started counts as a program too, and has a number that nobody else gets
   },
   type(id, text) { const r = runs.get(id); if (r) { type(r, text); feed(r); } },
   got(id, n) { const r = runs.get(id); if (r) r.ahead -= n; },
@@ -294,5 +296,7 @@ const calls = {
   hearPorts() { hearing = true; ports.listening(); },
   line(port, channel) { pages.line(port, channel); },
   addToPages(script) { pages.add(script); },
+  // What every worker has in common, in bytes, how many workers there are, with this one, and the address of the programs' workers
+  shared() { return { bytes: sab.byteLength + given.lib.reduce((n, b) => n + b.byteLength, 0), workers: programs.size + (spare ? 1 : 0) + 1, address: programUrl }; },
   unwatch(id) { const w = wants.get(id); if (w) { wants.delete(id); sys.unwatch(w.at); } },
 };

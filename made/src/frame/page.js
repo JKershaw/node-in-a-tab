@@ -1,5 +1,6 @@
 // The small page. It is seen in a few places. Hidden, in the page that runs everything: there it keeps the line between the
 // service worker and the kernel, or is the place where the kernel itself lives (src/index.js, `makeHouse`). And for a moment in a frame, when the service worker isn't there yet or doesn't know the frame.
+import { measure, limit } from '../figures.js';
 const SMALL = '/node-in-a-tab.html', key = location.search.slice(1), hidden = location.pathname === SMALL;
 const say = (s) => { document.body.textContent = s; };
 const above = () => { const l = []; for (let w = window; w !== w.parent;) { w = w.parent; l.push(w); } return l; };
@@ -11,10 +12,10 @@ async function worker() {
 }
 if (hidden && key === 'kernel') {
   addEventListener('message', ({ source, data, ports }) => {
-    if (source !== parent) return; if (data?.nodeInATab === 'there') return parent.postMessage({ nodeInATab: 'there' }, '*'); if (data?.nodeInATab !== 'kernel') return;
+    if (source !== parent) return; if (data?.nodeInATab === 'there') return parent.postMessage({ nodeInATab: 'there' }, '*'); if (data?.nodeInATab === 'memory') return void measure().then((parts) => ports[0].postMessage({ parts }), (e) => ports[0].postMessage({ why: e.message })); if (data?.nodeInATab !== 'kernel') return;
     const w = new Worker(URL.createObjectURL(new Blob([data.code], { type: 'text/javascript' })), { name: 'kernel' }); w.onerror = (e) => { e.preventDefault(); console.error('Node in a tab:', e.message); ports[0].close(); }; w.postMessage(data.start, ports);
   });
-  parent.postMessage({ nodeInATab: 'kernel', can: crossOriginIsolated }, '*');
+  parent.postMessage({ nodeInATab: 'kernel', can: crossOriginIsolated, limit: limit() }, '*');
 } else if (hidden) {
   const ask = () => parent.postMessage({ nodeInATab: 'line', key }, '*'); let ready;
   addEventListener('message', async (e) => { if (e.source !== parent) return; const w = await ready; if (e.data?.nodeInATab === 'line') w().postMessage({ t: 'line', key }, e.ports); else if (e.data?.nodeInATab === 'stay') w().postMessage({ t: 'stay' }); });

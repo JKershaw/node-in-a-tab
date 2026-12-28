@@ -5,6 +5,7 @@ Packs: node, storage
 
 ## Begun for version 6 (26 December 2026)
 
+- **`figures()` and `pid`, 28 December.** See "What it uses, and who is alive".
 - **`node:wasi`** is `src/layer/wasi.js`. Compared with real Node 22 by a C program and two threads on shared memory. `proc_exit` without `returnOnExit`, in a thread, ends only the thread.
 - **Tools in machine code** are in `src/machine.js`: esbuild is started as `esbuild-wasm` (`exec.js`), rollup and lightningcss are swapped at `process.dlopen`. A few files of npm are changed as it is unpacked (`NPM` in `machine.js`); a new npm has to still have those lines.
 - **Which optional packages are left out:** those for linux and x64 that every package asking for them lists as optional. One that somebody needs outright is fetched, also if that somebody is optional itself. pnpm and yarn are as the registry gives them: they fetch everything, and keep their caches in the home folder.
@@ -27,6 +28,7 @@ Node in a tab, versions 1 to 5: programs, the kernel, the files and terminals; t
     node test/pages.cjs 'cookies'    # only the checks for versions 2 and 3 with that in their name (lines.cjs: those for version 1)
     node test/relay.cjs 'fails'      # only the checks for the relay with that in their name. It brings a stand-in for the relay and for GitHub
     node test/refused.cjs 'POST'     # `refused` and `onNoAnswer`, against made-up hosts that refuse in different ways. It needs `openssl`
+    node test/figures.cjs 'pid'      # `figures()` and `pid`. It needs the whole Chromium. SLOW=1 lets the browser take its time over memory, as it does for everybody else
     npm run node-tests               # Node's own tests (NODE_SOURCE, ONLY, FAILED, AT_ONCE, TEST_SECONDS, CPUS): node-tests.txt and .json
     npm run measure                  # the numbers that the pages name: measured.txt, and those of a home folder of 200 MB
     node tools/stress.cjs 40         # many programs at once, some ended in the middle
@@ -45,6 +47,7 @@ The tests need `playwright`, which the project doesn't bring, and those for vers
 | `src/ports.js` | Part of the kernel: who listens where, who is connected to whom, and the question for `/` before a port is told of |
 | `src/pages.js`, `src/cookies.js` | Part of the kernel: from the service worker to the program and back, headers, the script at the start, cookies |
 | `src/save.js` | Part of the kernel: `save` and `restore` |
+| `src/figures.js` | How much memory is in use: asking the browser, in the page or the kernel's frame, and the sum |
 | `src/sockets.js`, `src/frame/socket.js` | A `WebSocket` in a page: the kernel's half, which speaks with the program, and the page's |
 | `src/frame/` | What runs at the address of a port: `worker.js` the service worker, `page.js` the small page, `script.js` the script at the start of each page |
 | `src/http.js` | HTTP/1.1 read from pieces of any size. The kernel reads answers with it, and the layer reads what goes to the web |
@@ -73,6 +76,18 @@ In a frame at an address of its own, `0--NAME.localhost` or `0--NAME.example.net
 - Without a domain for the pages, or where the frame may not share memory, the kernel is a worker of the page as before.
 - **The browser for tests keeps all origins in one process.** Every Chrome and Edge on a computer doesn't. `--site-per-process` in `tools/tab.cjs` makes it the same.
 - One program can't be ended before it takes the others with it: a worker isn't told how much it uses, and one that is busy can't be asked.
+
+## What it uses, and who is alive
+
+`figures()`, since 28 December 2026. The kernel knew all of this already (`ps` asks it), and only the page was never told.
+
+- **Who is alive** the page knows by itself: the kernel says when a program begins (`born`) and ends (`died`). So a kernel that is in the middle of something long can't delay the answer. The first save of 40,000 files holds it for 0.2 s in one go. `figures()` waits 20 ms for the size of the shared block, and then takes the last one. Longest seen: 22 ms.
+- **Memory** is what `performance.measureUserAgentSpecificMemory()` says. Only a document may ask that, and only for its own process, so the small page of the kernel does it. Without that frame the page does, and only our own workers count.
+- **The browser counts shared memory once for each worker.** A file of 300 MB with six workers was 1.8 GB. `withoutShared` takes the shared block and the library away from each, and `figures()` adds them once, as large as the block is now. What programs share among themselves (a `SharedArrayBuffer` with a thread) still counts for each.
+- **It takes 10 to 20 seconds, and 60 where a worker sleeps or ends meanwhile.** Every shell that waits for a key sleeps, and can't answer. The browser leaves it out, and 5 MB are taken for each that is missing. A program that sleeps in `spawnSync` with much in its hands is therefore counted too low. The very first number of a tab also leaves out others, so a second measuring follows by itself. Until the first number there is `null`: up to a minute.
+- **`most`** is the browser's limit for JavaScript (`performance.memory.jsHeapSizeLimit`, 4.1 GB) and the 2 GB that the shared block can grow to. Buffers lie outside of both. A program could reserve 16 GB of them, so `memory` can in theory be more than `most`.
+- **The small Chromium for tests** (`chromium-headless-shell`) refuses the measuring. `memory` is `null` there. `--enable-blink-features=ForceEagerMeasureMemory` makes the whole one quick, but for sleeping workers.
+- `src/frame/page.js` is bundled now, because it imports `figures.js`.
 
 ## The decision that everything else rests on: one shared block
 

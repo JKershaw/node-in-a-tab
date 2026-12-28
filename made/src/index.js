@@ -1,9 +1,12 @@
 // What a page calls. Everything firm that calls.md says is here, and passed on to the kernel.
 import { SIG } from './signals.js';
+import { MAX_BYTES } from './memory.js';
+import { measure, limit, withoutShared } from './figures.js';
 
 const NEEDS = 'It needs Chrome or Edge, and a page that is served with the headers Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy: credentialless.';
 const SMALL = '/node-in-a-tab.html';                       // the small page, at the address of each port
 const SILENT = 5;                                            // seconds without an answer, and the process of the programs counts as ended
+const PATIENCE = 20;                                         // milliseconds that figures() waits for the kernel
 const HISTORY = 4 << 20;                                   // characters that are kept for somebody who calls onOutput later
 
 // What the page's own functions throw is the page's business, and must not keep others from hearing
@@ -23,16 +26,16 @@ const DIED = 'Every program has ended, because one of them used up the memory th
 // Without a domain for the pages, or where the browser doesn't let that frame share memory, they live in the page's own process.
 async function makeHouse(where, fetched) {
   const own = () => {
-    const w = new Worker(new URL('./kernel.js', import.meta.url), { name: 'kernel' }), house = { kernel: w, begin: (x) => w.postMessage(x), end: () => w.terminate(), onEnd: () => {} };
+    const w = new Worker(new URL('./kernel.js', import.meta.url), { name: 'kernel' }), house = { kernel: w, begin: (x) => w.postMessage(x), end: () => w.terminate(), onEnd: () => {}, limit: limit(), measure, shared: true };
     w.onerror = (e) => { e.preventDefault?.(); house.onEnd(e.message || 'kernel.js could not be loaded.'); }; return house;
   };
   if (!where || typeof document === 'undefined') return own();
   const code = fetched('kernel.js'), f = document.createElement('iframe'); code.catch(() => {});
   // Not `hidden`: a browser gives less of the computer to a process of which nothing can be seen. So it is one pixel that lets everything through
   f.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;border:0;opacity:0;pointer-events:none'; f.tabIndex = -1; f.setAttribute('aria-hidden', 'true'); f.title = 'Node'; f.allow = 'cross-origin-isolated'; f.src = `${where(0)}${SMALL}?kernel`;
-  const there = await new Promise((ok) => { const hear = ({ source, data }) => { if (source !== f.contentWindow || data?.nodeInATab !== 'kernel') return; globalThis.removeEventListener('message', hear); ok(data.can); }; globalThis.addEventListener('message', hear); setTimeout(ok, 5000, false); (document.body ?? document.documentElement).append(f); });
+  const there = await new Promise((ok) => { const hear = ({ source, data }) => { if (source !== f.contentWindow || data?.nodeInATab !== 'kernel') return; globalThis.removeEventListener('message', hear); ok(data.can && data); }; globalThis.addEventListener('message', hear); setTimeout(ok, 5000, false); (document.body ?? document.documentElement).append(f); });
   if (!there) { f.remove(); return own(); }
-  const { port1, port2 } = new MessageChannel(), house = { kernel: port1, begin: (x) => f.contentWindow.postMessage({ nodeInATab: 'kernel', code: source, start: x }, where(0), [port2]), end: () => { clearInterval(asking); globalThis.removeEventListener('message', answered); port1.close(); f.remove(); }, onEnd: () => {} }, source = await code.catch((e) => { f.remove(); throw e; });
+  const { port1, port2 } = new MessageChannel(), house = { kernel: port1, begin: (x) => f.contentWindow.postMessage({ nodeInATab: 'kernel', code: source, start: x }, where(0), [port2]), end: () => { clearInterval(asking); globalThis.removeEventListener('message', answered); port1.close(); f.remove(); }, onEnd: () => {}, limit: there.limit, measure: () => new Promise((ok, no) => { const c = new MessageChannel(); c.port1.onmessage = ({ data }) => { c.port1.close(); data.parts ? ok(data.parts) : no(new Error(data.why)); }; f.contentWindow.postMessage({ nodeInATab: 'memory' }, where(0), [c.port2]); }) }, source = await code.catch((e) => { f.remove(); throw e; });
   // Nobody tells a page that the process of a frame has ended, so it asks every second. The frame has nothing else to do and answers at
   // once. Turns are counted and not the time, because a computer that was asleep, or a page that was, hasn't asked anybody meanwhile
   let silent = 0; const answered = ({ source, data }) => { if (source === f.contentWindow && data?.nodeInATab === 'there') silent = 0; }, asking = setInterval(() => { if (++silent > SILENT) house.onEnd('its process has ended.'); else f.contentWindow?.postMessage({ nodeInATab: 'there' }, where(0)); }, 1000);
@@ -49,7 +52,7 @@ export async function start({ name = 'user', onStage = () => {}, relay, pages } 
   onStage('Starting the kernel.');
   const folder = new URL('./', import.meta.url), fetched = async (f) => { const r = await fetch(new URL(f, folder)); if (!r.ok) throw new Error(`${f} could not be loaded: the server answered ${r.status}.`); return r.arrayBuffer(); };
   const house = await makeHouse(where, fetched); let kernel = house.kernel, dead = false;
-  const answers = new Map(), programs = new Map(), watchers = new Map(), links = new Set(), onPorts = new Set(), onErrors = new Set(), onUnanswered = new Set(), frames = new Map(), open = new Set(), connected = new Map(), key = crypto.randomUUID();
+  const answers = new Map(), programs = new Map(), watchers = new Map(), links = new Set(), onPorts = new Set(), onErrors = new Set(), onUnanswered = new Set(), frames = new Map(), open = new Set(), processes = new Map(), connected = new Map(), key = crypto.randomUUID();
   let number = 0, stopped = false, started, told = Promise.resolve();
   const ready = new Promise((ok, no) => {
     const timer = setTimeout(() => no(new Error('Node did not start within 30 seconds. Loading it again may help, or a quicker connection.')), 29000);
@@ -79,6 +82,7 @@ export async function start({ name = 'user', onStage = () => {}, relay, pages } 
     else if (x.pageError) for (const fn of [...onErrors]) call(fn, x.pageError);
     else if (x.stay) { for (const f of frames.values()) f.contentWindow?.postMessage({ nodeInATab: 'stay' }, '*'); }
     else if (x.file) fetched(x.file).then((bytes) => kernel.postMessage({ file: x.file, bytes }, [bytes]), (e) => kernel.postMessage({ file: x.file, why: e.message }));
+    else if (x.born) processes.set(x.born.pid, x.born); else if (x.died) processes.delete(x.died);
     else if (x.stage) onStage(x.stage); else if (x.started) started(); else if (x.failed) started(new Error(`Node can't start: ${x.failed}`));
   };
   house.begin({ start: { name, key, relay: relay ? { hosts: [...(relay.hosts ?? [])].map((h) => String(h).toLowerCase().replace(/\.$/, '')), module: relay.module && String(relay.module), asks: typeof relay.refused === 'function' } : undefined, origins: where && [where('PORT')] } });
@@ -136,12 +140,26 @@ export async function start({ name = 'user', onStage = () => {}, relay, pages } 
     const isOne = (p) => p instanceof Blob || ArrayBuffer.isView(p) || p instanceof ArrayBuffer, l = isOne(pieces) ? [pieces] : listOf(pieces ?? null); if (!Array.isArray(l) || !l.every(isOne)) throw notSaved(`${what} has to have a list of Blobs`);
     const all = l.map((p) => p instanceof Blob ? p : new Blob([p])), at = new Map(); let n = 0; for (const p of all) { at.set(n, p); n += p.size; } return { one: new Blob(all), at };
   };
+  // The browser takes 10 to 20 seconds to say how much memory is in use, and 60 where a program sleeps, such as a shell, or ends meanwhile. So
+  // nobody waits for it: a question has it measured anew for the next one. The first time is now, and a second one follows by itself, because
+  // the first leaves out workers that could have answered. What all workers share is in the kernel's hand, and isn't in `own`
+  let own = null, block = null, measuring = false;
+  const size = async () => { block = await ask('shared'); return block; };
+  const remeasure = async () => {
+    if (measuring) return; measuring = true; const first = own === null;
+    try {
+      const before = await size(), parts = await house.measure(), after = await size();
+      own = withoutShared(parts, { before: before.bytes, after: after.bytes, number: after.workers, ours: house.shared && [new URL('./kernel.js', import.meta.url).href, after.address] });
+      if (first) setTimeout(remeasure, 1000);
+    } catch { /* this browser doesn't tell, or all has ended: the last number stays */ } finally { measuring = false; }
+  };
+  remeasure();
   onStage('Ready.');
   return {
     async run({ command, args = [], folder, env, size } = {}) {
       if (typeof command !== 'string' || !command) throw Object.assign(new Error('run needs a command'), { code: 'ERR_INVALID_ARG_TYPE' });
       const id = ++number, p = makeProgram(id); if (stopped) throw gone(); programs.set(id, p);
-      await ask('run', { id, command, args: [...args], folder, env: env && { ...env }, size: size && { cols: size.cols ?? 80, rows: size.rows ?? 24 } });
+      p.program.pid = await ask('run', { id, command, args: [...args], folder, env: env && { ...env }, size: size && { cols: size.cols ?? 80, rows: size.rows ?? 24 } });
       await p.born; return p.program;
     },
     onPort(fn) { const f = (x) => fn(x); onPorts.add(f); tell('hearPorts'); return () => { onPorts.delete(f); }; },
@@ -168,6 +186,11 @@ export async function start({ name = 'user', onStage = () => {}, relay, pages } 
       [found, ...found.apart].forEach(({ key, pieces }, i) => { const { one, at } = all[i]; saved.set(key, new Map(pieces.map(({ number, from, to }) => { const p = at.get(from); return [number, p?.size === to - from ? p : one.slice(from, to)]; }))); });
     },
     addToPages: (script) => ask('addToPages', String(script)),
+    async figures() {
+      // The kernel says of each program when it begins and ends. So it isn't needed here, and may be in the middle of something long, such as a large save
+      if (stopped) throw gone(); await Promise.race([size(), new Promise((ok) => { setTimeout(ok, PATIENCE); })]); if (stopped) throw gone(); remeasure();
+      return { memory: own === null || !block ? null : own + block.bytes, most: house.limit === null ? null : house.limit + MAX_BYTES, programs: [...processes.values()].map((p) => ({ ...p })) };
+    },
     async stop() { over_(); },
   };
   function over_() {

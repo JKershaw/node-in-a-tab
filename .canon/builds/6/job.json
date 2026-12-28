@@ -1,0 +1,65 @@
+{
+  "number": 6,
+  "kind": "build",
+  "part": "node-in-a-tab",
+  "worker": "Harbour (through the owner's relay)",
+  "model": null,
+  "started": "2026-12-28T00:41:30.122Z",
+  "ended": "2026-12-28T01:19:36.401Z",
+  "state": "done",
+  "why": null,
+  "cost": 3.436524,
+  "dollars": 20,
+  "minutes": 90,
+  "from": 5,
+  "changed": [
+    {
+      "page": "node-in-a-tab/calls.md",
+      "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time"
+    },
+    {
+      "page": "node-in-a-tab/calls.md",
+      "line": "`pid`: The number of its process"
+    }
+  ],
+  "made_from": {
+    "node-in-a-tab.md": "489249eecd6f1b90ad5fd126af9d1b673c2c37343307ca0ceea1d82a989b58dd",
+    "node-in-a-tab/calls.md": "2ef1b43fa0852f48de1793c4d5949aa561b42a19b2c85e672e06917f0906f0df",
+    "node-in-a-tab/layer.md": "401fbd297f6d139e1f55e3c6f954db630dfb4d90da532ad079a7121fc8b42970",
+    "node-in-a-tab/kernel.md": "577b2391da20a65348fb2814ac8aebe2ae284de1228fd48e24396a70a4a2f225",
+    "node-in-a-tab/files.md": "d8b52c711574785a4e649798d5759d970f96cb41b1402168e618cd744afb8d5a",
+    "node-in-a-tab/pages.md": "17d976694a2631e121f0950075581a57f56e80e6d22a084268b73136f62f5e3e",
+    "node-in-a-tab/network.md": "57d75b5c880ce9fb8de1ec5468d6a36e9791d870ddc9e6ac6d8532b64f4286d8",
+    "packs/node.md": "6392431e02a850816a5ec7773533c27b9da2ad2252703e9ea5ac3a9854bcd635",
+    "packs/storage.md": "44d766684965db135e2c0ad687b3b3814a05aeff55858ac6f79ea33bf3761d2f"
+  },
+  "in_use": true,
+  "packs": [
+    {
+      "name": "node",
+      "chosen": true
+    },
+    {
+      "name": "storage",
+      "chosen": true
+    }
+  ],
+  "harbour": {
+    "job": "9b9cd3bc-54a6-4362-ac87-e75038980a04",
+    "dispatch_id": "fec3f885-2183-4cc4-b469-ca4f31f69ea3",
+    "spool": null,
+    "refused": [],
+    "stop": null
+  },
+  "files": "1aea853e57017bf78a5f0f66584b84734e2fa319f99a2fb54c94615924ef26c5",
+  "hashes": {
+    "made": [
+      "9dbf4f16af772d12681da53cbfac2d256a24bf3a1cc87e766a61c461638a5306",
+      "1aea853e57017bf78a5f0f66584b84734e2fa319f99a2fb54c94615924ef26c5"
+    ],
+    "from": [
+      "e540f6cd0aa2390f04ac962908bf9f6bb286f97b1157fe0be4cf9791ed49c533",
+      "5d11d5f2a33f8898a52e12e535f6b12a64d8e8eb0b45e9f0bcbe52520cf19f29"
+    ]
+  }
+}

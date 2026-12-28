@@ -73,7 +73,7 @@
     "packs/node.md": "6392431e02a850816a5ec7773533c27b9da2ad2252703e9ea5ac3a9854bcd635",
     "packs/storage.md": "44d766684965db135e2c0ad687b3b3814a05aeff55858ac6f79ea33bf3761d2f"
   },
-  "in_use": true,
+  "in_use": false,
   "packs": [
     {
       "name": "node",
@@ -100,5 +100,6 @@
       "add82678a7f56b9ad05b0039c494424500bfe07594c42ebc2ca51aaedfe533fe",
       "b56fe708441c10feaec32ae53092302c95e4fcb5032833a687ec682eff79a797"
     ]
-  }
+  },
+  "was_in_use": "2026-12-28T01:19:36.604Z"
 }

@@ -364,7 +364,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -394,7 +394,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -424,7 +424,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -454,7 +454,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -484,7 +484,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -514,7 +514,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -544,7 +544,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -574,7 +574,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -604,7 +604,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -634,7 +634,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -664,7 +664,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -694,7 +694,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -731,7 +731,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "packs": {
@@ -740,5 +740,305 @@
         "storage"
       ]
     }
+  },
+  {
+    "number": 25,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/calls.md",
+        "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time"
+      }
+    ],
+    "text": "The pages don't say it: What does `memory` say before the browser has given its first number, which takes up to a minute when a shell is open? The builder chose: `null`. Measuring begins with `start`, and again with each question. A second one follows the first by itself, because the first leaves out some programs.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What does `memory` say before the browser has given its first number, which takes up to a minute when a shell is open?"
+  },
+  {
+    "number": 26,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/calls.md",
+        "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time"
+      }
+    ],
+    "text": "The pages don't say it: The browser counts files and Node's library, which all programs share, once for each program. Which number is given? The builder chose: They count once, as large as they are at the moment of asking. The rest is the browser's last number. Memory that programs share only among themselves counts for each.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "The browser counts files and Node's library, which all programs share, once for each program. Which number is given?"
+  },
+  {
+    "number": 27,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/calls.md",
+        "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time"
+      }
+    ],
+    "text": "The pages don't say it: What counts for a program that sleeps, such as a shell waiting for a key? The browser can't ask it. The builder chose: 5 MB, the usual size of a waiting program. One that holds much and sleeps in `spawnSync` is counted too low.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What counts for a program that sleeps, such as a shell waiting for a key? The browser can't ask it."
+  },
+  {
+    "number": 28,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/calls.md",
+        "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time"
+      }
+    ],
+    "text": "The pages don't say it: What is `most`, when the browser only tells the limit for JavaScript? The builder chose: That limit and the 2 GB to which the files can grow, together 6,240 MB in Chromium 161. Buffers have a limit of their own that the browser doesn't tell, so with very large ones `memory` can be more.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What is `most`, when the browser only tells the limit for JavaScript?"
+  },
+  {
+    "number": 29,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/calls.md",
+        "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time"
+      }
+    ],
+    "text": "The pages don't say it: Does the memory of the pages count, that programs serve or that uses the runtime? The builder chose: No. Only what runs the programs and holds the files: the kernel, the programs and their threads.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "Does the memory of the pages count, that programs serve or that uses the runtime?"
+  },
+  {
+    "number": 30,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/calls.md",
+        "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time"
+      }
+    ],
+    "text": "The pages don't say it: What is `parent` when the one that started a program has ended? The builder chose: Still its number, as the line says, although it isn't in the list any more. `null` is only for what `run` started.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What is `parent` when the one that started a program has ended?"
+  },
+  {
+    "number": 31,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/calls.md",
+        "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time"
+      }
+    ],
+    "text": "The pages don't say it: What is `since` counted from? The builder chose: As `Date.now()`: milliseconds since 1970.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What is `since` counted from?"
+  },
+  {
+    "number": 32,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/calls.md",
+        "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time"
+      }
+    ],
+    "text": "The pages don't say it: Are threads listed? The builder chose: No. They belong to their program, as in `ps`.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "Are threads listed?"
+  },
+  {
+    "number": 33,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/calls.md",
+        "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time"
+      }
+    ],
+    "text": "The pages don't say it: What does it do after `stop()`? The builder chose: It fails with `ESRCH`, as the other calls do.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What does it do after `stop()`?"
+  },
+  {
+    "number": 34,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/calls.md",
+        "line": "`pid`: The number of its process"
+      }
+    ],
+    "text": "The pages don't say it: What is the `pid` of a command that doesn't exist or can't be run, and so never was a process? The builder chose: A number of its own that nobody else gets. It is never in `figures()`.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What is the `pid` of a command that doesn't exist or can't be run, and so never was a process?"
   }
 ]

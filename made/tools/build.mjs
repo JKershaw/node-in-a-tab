@@ -55,7 +55,7 @@ fs.writeFileSync(path.join(dist, 'data.json'), JSON.stringify(data, (k, v) => v 
 await esbuild.build({ entryPoints: { 'node-in-a-tab': at('src/index.js') }, bundle: true, format: 'esm', outdir: dist, target: 'chrome140', legalComments: 'eof', loader: { '.wasm': 'binary' } });
 await esbuild.build({ entryPoints: { kernel: at('src/kernel.js'), program: at('src/program.js') }, bundle: true, format: 'iife', outdir: dist, target: 'chrome140', legalComments: 'eof', keepNames: false });
 // The small page and the service worker for the addresses of the ports
-fs.mkdirSync(path.join(dist, 'pages')); const small = async (f) => (await esbuild.transform(fs.readFileSync(at('src/frame', f), 'utf8'), { minify: true, target: 'chrome140' })).code;
+fs.mkdirSync(path.join(dist, 'pages')); const small = async (f) => (await esbuild.build({ entryPoints: [at('src/frame', f)], bundle: true, write: false, format: 'iife', minify: true, target: 'chrome140' })).outputFiles[0].text;
 fs.writeFileSync(path.join(dist, 'pages/node-in-a-tab.sw.js'), await small('worker.js')); const frame = await small('page.js'); fs.writeFileSync(path.join(dist, 'pages/node-in-a-tab.html'), fs.readFileSync(at('src/frame/page.html'), 'utf8').replace('/*script*/', () => frame));
 // npm, the one that Node 24.24.0 brings, and pnpm and yarn, as the registry gives them. They are kept in vendor/, and examined each time
 const PACKAGES = [
