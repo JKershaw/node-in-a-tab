@@ -1,0 +1,104 @@
+{
+  "number": 5,
+  "kind": "build",
+  "part": "node-in-a-tab",
+  "worker": "Harbour (through the owner's relay)",
+  "model": null,
+  "started": "2026-12-27T23:37:13.589Z",
+  "ended": "2026-12-28T00:02:39.515Z",
+  "state": "done",
+  "why": null,
+  "cost": 4.31328,
+  "dollars": 25,
+  "minutes": 90,
+  "from": 4,
+  "changed": [
+    {
+      "page": "node-in-a-tab/calls.md",
+      "line": "`save({ apart, without })` and `restore({ pieces, apart, without })`: The home folder as `Blob`s, and back, as [Files](files.md#keeping-them) says. From version 4 on"
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "Nothing is kept by itself when the tab closes. `save` gives the home folder in pieces to whoever uses this, and `restore` brings it back."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "`save({ apart, without })` gives `{ pieces, apart }`. `pieces` is a list of `Blob`s with the home folder in them. A piece in which nothing changed is the very same object as last time, and only the others are made anew."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "**`apart`** names folders that get pieces of their own, such as packages that can be fetched again. In the answer it is a list of `{ folder, pieces }`, one for each that is there, in the order in which they were named. `pieces` has nothing of them, not even their names."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "**`without`** names folders and files that are in neither."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "Both are lists of paths below the home folder, at any depth, such as `project/node_modules`. One that isn't there, or that lies inside another one that was named, counts as not named. A full path, and one that leads out of the home folder, fails with `EINVAL`, so that nobody believes that something was left out."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "`restore({ pieces, apart, without })` takes what `save` gave. Any of `apart` can be missing, and then that folder isn't there and all the rest is. What `without` names is left alone if it is there already."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "What was saved before there was `apart` comes back as well, as `{ pieces }`."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "A change in a folder that is kept apart makes no piece of `pieces` anew, and the other way round. When a folder is named that wasn't named before, or no longer is, only what has to move is made anew, and a file of more than 1 MB outside of that folder never is."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "A file with one name in such a folder and another one outside is kept in both places, and comes back as two files."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "Programs go on while a save is made. So what `save` gives is the home folder with the names that it had at one moment, and can always be brought back. A file that a program is writing into right then can have a part of its new contents, as after a power cut, and the next `save` has all of it."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "With 200 MB of packages kept apart, a save after a change to one small file takes no longer than in an empty home folder."
+    }
+  ],
+  "made_from": {
+    "node-in-a-tab.md": "489249eecd6f1b90ad5fd126af9d1b673c2c37343307ca0ceea1d82a989b58dd",
+    "node-in-a-tab/calls.md": "64f3dec976228a6dd5a8b8a91c4c5d065041551b810ab2cb06b23ee4a36d357b",
+    "node-in-a-tab/layer.md": "401fbd297f6d139e1f55e3c6f954db630dfb4d90da532ad079a7121fc8b42970",
+    "node-in-a-tab/kernel.md": "577b2391da20a65348fb2814ac8aebe2ae284de1228fd48e24396a70a4a2f225",
+    "node-in-a-tab/files.md": "d8b52c711574785a4e649798d5759d970f96cb41b1402168e618cd744afb8d5a",
+    "node-in-a-tab/pages.md": "17d976694a2631e121f0950075581a57f56e80e6d22a084268b73136f62f5e3e",
+    "node-in-a-tab/network.md": "57d75b5c880ce9fb8de1ec5468d6a36e9791d870ddc9e6ac6d8532b64f4286d8",
+    "packs/node.md": "6392431e02a850816a5ec7773533c27b9da2ad2252703e9ea5ac3a9854bcd635",
+    "packs/storage.md": "44d766684965db135e2c0ad687b3b3814a05aeff55858ac6f79ea33bf3761d2f"
+  },
+  "in_use": true,
+  "packs": [
+    {
+      "name": "node",
+      "chosen": true
+    },
+    {
+      "name": "storage",
+      "chosen": true
+    }
+  ],
+  "harbour": {
+    "job": "d372a9cd-c0cf-428e-a4bd-f82dad16660c",
+    "dispatch_id": "229a8da3-777b-49ae-ae96-46d5ab387a71",
+    "spool": null,
+    "refused": [],
+    "stop": null
+  },
+  "hashes": {
+    "made": [
+      "e540f6cd0aa2390f04ac962908bf9f6bb286f97b1157fe0be4cf9791ed49c533",
+      "5d11d5f2a33f8898a52e12e535f6b12a64d8e8eb0b45e9f0bcbe52520cf19f29"
+    ],
+    "from": [
+      "add82678a7f56b9ad05b0039c494424500bfe07594c42ebc2ca51aaedfe533fe",
+      "b56fe708441c10feaec32ae53092302c95e4fcb5032833a687ec682eff79a797"
+    ]
+  }
+}

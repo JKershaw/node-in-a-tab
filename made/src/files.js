@@ -496,9 +496,17 @@ export function makeSystem(sab, me, pid, dead) {
   sys.saving = {
     inode: (path) => must(path), news: (n) => m.I[n + N_NEWS] & 7, know: known, atOnce: tx,
     stray: () => { const s = m.I[STRAY]; m.I[STRAY] = 0; return s; },
-    // Looks at a folder and ticks off what is new: its mode and time, and [name, inode, mode, news, size, mtime or where a link leads] of all in it, in the order of the bytes of their names
-    take: (n, without) => { const I = m.I, t = I[n + N_TABLE], r = []; known(n); if (t) for (let i = 0, p = t + 2; i < I[t + 1]; i++, p += 3) if (I[p] !== 0 && I[p] !== TOMB) {
-      const x = I[p + 1], name = nameText(I[p + 2]), kind = type(x), was = I[x + N_NEWS] & 7; if (without.includes(name)) continue; if (kind === S_IFDIR) I[x + N_NEWS] = was | N_KNOWN; else if (kind === S_IFREG) known(x); else I[x + N_NEWS] = 0;
+    soil,
+    // Where a path below the folder `home` leads, or null if it leads nowhere. Links on the way are followed, and one at its end isn't. `path` is the one without links
+    locate: (home, path) => tx(() => {
+      let n; try { n = walk(path, false, home); } catch (e) { if (e instanceof Errno) return null; throw e; }
+      const I = m.I, folder = W.dir, name = toText(W.b.subarray(W.s, W.e)); let real = name;
+      for (let d = folder; d !== home; d = I[d + N_PARENT]) { if (!I[d + N_NAME] || !I[d + N_PARENT]) return { out: true }; real = nameText(I[d + N_NAME]) + '/' + real; }
+      return { path: real, folder, name, n, isFolder: n !== 0 && isDir(n) };
+    }),
+    // Looks at a folder and ticks off what is new: its mode and time, and [name, inode, mode, news, size, mtime or where a link leads] of all in it but `without`, in the order of the bytes of their names. With `only` it only looks
+    take: (n, without, only) => { const I = m.I, t = I[n + N_TABLE], r = []; if (!only) known(n); if (t) for (let i = 0, p = t + 2; i < I[t + 1]; i++, p += 3) if (I[p] !== 0 && I[p] !== TOMB) {
+      const x = I[p + 1], name = nameText(I[p + 2]), kind = type(x), was = I[x + N_NEWS] & 7; if (without?.has(name)) continue; if (only) { /* nothing is ticked off */ } else if (kind === S_IFDIR) I[x + N_NEWS] = was | N_KNOWN; else if (kind === S_IFREG) known(x); else I[x + N_NEWS] = 0;
       if (kind === S_IFDIR || kind === S_IFREG || kind === S_IFLNK) r.push([name, x, I[x + N_MODE], was, kind === S_IFREG ? sizeOf(x) : 0, getTime(x + N_MTIME), kind === S_IFLNK ? nameText(I[x + N_TABLE]) : undefined]);
     } return { mode: I[n + N_MODE], mtime: getTime(n + N_MTIME), list: r.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0) }; },
     size: (n) => tx(() => sizeOf(n)),

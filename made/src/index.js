@@ -49,7 +49,7 @@ export async function start({ name = 'user', onStage = () => {}, relay, pages } 
   onStage('Starting the kernel.');
   const folder = new URL('./', import.meta.url), fetched = async (f) => { const r = await fetch(new URL(f, folder)); if (!r.ok) throw new Error(`${f} could not be loaded: the server answered ${r.status}.`); return r.arrayBuffer(); };
   const house = await makeHouse(where, fetched); let kernel = house.kernel, dead = false;
-  const answers = new Map(), programs = new Map(), watchers = new Map(), links = new Set(), onPorts = new Set(), onErrors = new Set(), onUnanswered = new Set(), frames = new Map(), open = new Set(), connected = new Map(), kept = new Map(), key = crypto.randomUUID();
+  const answers = new Map(), programs = new Map(), watchers = new Map(), links = new Set(), onPorts = new Set(), onErrors = new Set(), onUnanswered = new Set(), frames = new Map(), open = new Set(), connected = new Map(), key = crypto.randomUUID();
   let number = 0, stopped = false, started, told = Promise.resolve();
   const ready = new Promise((ok, no) => {
     const timer = setTimeout(() => no(new Error('Node did not start within 30 seconds. Loading it again may help, or a quicker connection.')), 29000);
@@ -128,6 +128,14 @@ export async function start({ name = 'user', onStage = () => {}, relay, pages } 
     return { program, born, hear(x) { if (x.alive) alive(); if (x.bytes) { say(decoder.decode(x.bytes, { stream: true })); tell('got', id, x.bytes.length); } if (x.ended !== undefined) { say(decoder.decode()); alive(); program.serves = !!x.serves; over({ code: x.ended }); } if (x.empty || x.ended === 137) none(); } };
   }
   const bytes = (d) => { if (ArrayBuffer.isView(d)) return new Uint8Array(d.buffer, d.byteOffset, d.byteLength).slice(); if (d instanceof ArrayBuffer || d instanceof SharedArrayBuffer) return new Uint8Array(d).slice(); throw Object.assign(new TypeError('files.write takes bytes or text'), { code: 'ERR_INVALID_ARG_TYPE' }); };
+  let saved = new Map();                                    // for each list of pieces that the kernel keeps: number → Blob
+  const listOf = (l = []) => typeof l !== 'string' && l?.[Symbol.iterator] ? [...l] : l;
+  const notSaved = (why) => Object.assign(new TypeError(`restore takes { pieces, apart, without }, as save gave it: ${why}`), { code: 'ERR_INVALID_ARG_TYPE' });
+  // Pieces laid end to end, and where each of them begins
+  const whole = (pieces, what) => {
+    const isOne = (p) => p instanceof Blob || ArrayBuffer.isView(p) || p instanceof ArrayBuffer, l = isOne(pieces) ? [pieces] : listOf(pieces ?? null); if (!Array.isArray(l) || !l.every(isOne)) throw notSaved(`${what} has to have a list of Blobs`);
+    const all = l.map((p) => p instanceof Blob ? p : new Blob([p])), at = new Map(); let n = 0; for (const p of all) { at.set(n, p); n += p.size; } return { one: new Blob(all), at };
+  };
   onStage('Ready.');
   return {
     async run({ command, args = [], folder, env, size } = {}) {
@@ -147,11 +155,17 @@ export async function start({ name = 'user', onStage = () => {}, relay, pages } 
       rename: (from, to) => ask('rename', from, to), remove: (path) => ask('remove', path),
       watch(path, fn) { const id = ++number; watchers.set(id, fn); tell('watch', id, path); return () => { watchers.delete(id); tell('unwatch', id); }; },
     },
-    // `without`: names in the home folder that are left out, and left alone
-    async save({ without = [] } = {}) { const { pieces, fresh } = await ask('save', [...without]); for (const { number, blob } of fresh) kept.set(number, blob); if (fresh.length) { const here = new Set(pieces); for (const k of [...kept.keys()]) if (!here.has(k)) kept.delete(k); } return pieces.map((n) => kept.get(n)); },
-    async restore(pieces, { without = [] } = {}) {
-      const all = (pieces instanceof Blob || ArrayBuffer.isView(pieces) || pieces instanceof ArrayBuffer ? [pieces] : [...pieces]).map((p) => p instanceof Blob ? p : new Blob([p])), one = new Blob(all), at = new Map(); let n = 0; for (const p of all) { at.set(n, p); n += p.size; }
-      const found = await ask('restore', one, [...without]); kept.clear(); for (const { number, from, to } of found.pieces) { const p = at.get(from); kept.set(number, p?.size === to - from ? p : one.slice(from, to)); }
+    // `apart` and `without` are lists of paths below the home folder. Whether they are good, the kernel says
+    async save({ apart, without } = {}) {
+      const got = await ask('save', listOf(apart), listOf(without)), fresh = new Map(got.fresh.map(({ number, blob }) => [number, blob])), was = saved; saved = new Map();
+      const blobs = ({ key, pieces }) => { const old = was.get(key), now = pieces ? new Map(pieces.map((n) => [n, fresh.get(n) ?? old.get(n)])) : old; saved.set(key, now); return [...now.values()]; };
+      return { pieces: blobs(got), apart: got.apart.map((x) => ({ folder: x.folder, pieces: blobs(x) })) };
+    },
+    async restore({ pieces, apart, without } = {}) {
+      const others = listOf(apart); if (!Array.isArray(others)) throw notSaved('apart has to be a list of { folder, pieces }');
+      const all = [whole(pieces, 'pieces'), ...others.map((a) => whole(a?.pieces, 'apart, in each { folder, pieces },'))];
+      const found = await ask('restore', all[0].one, others.map((a, i) => ({ folder: a.folder, blob: all[i + 1].one })), listOf(without)); if (!all[0].one.size) return; saved = new Map();      // where nothing came back, all is as it was
+      [found, ...found.apart].forEach(({ key, pieces }, i) => { const { one, at } = all[i]; saved.set(key, new Map(pieces.map(({ number, from, to }) => { const p = at.get(from); return [number, p?.size === to - from ? p : one.slice(from, to)]; }))); });
     },
     addToPages: (script) => ask('addToPages', String(script)),
     async stop() { over_(); },

@@ -1,46 +1,76 @@
 {
   "node-in-a-tab": [
     {
-      "page": "node-in-a-tab/network.md",
-      "line": "When one side is slow, the other waits. When the program closes its connection, both streams are closed, and when `readable` ends, the program sees the end.",
-      "asked": "What becomes of bytes that are still on their way when a program hangs up and has nothing else to do?",
-      "decided": "They go out first, and the program stays alive until then, but no longer than 3 seconds in which nothing moves. After `process.exit()` or a signal they are lost."
+      "page": "node-in-a-tab/files.md",
+      "line": "Both are lists of paths below the home folder, at any depth, such as `project/node_modules`. One that isn't there, or that lies inside another one that was named, counts as not named. A full path, and one that leads out of the home folder, fails with `EINVAL`, so that nobody believes that something was left out.",
+      "asked": "Does a path in `without` count when it lies in a folder that `apart` names?",
+      "decided": "No, as the line says: it counts as not named, whichever of the two lists each is in. So `node_modules/.cache` is saved with `node_modules`."
     },
     {
-      "page": "node-in-a-tab/network.md",
-      "line": "If `connect` or a stream fails, the program's socket gets that error, with its message and its `code`, or `ECONNREFUSED` if it has none. So it does if the module can't be loaded.",
-      "asked": "Does the error come before or after what had arrived until then?",
-      "decided": "After it. A program that isn't reading hears of the error when it writes. The numbers that browser errors have as their code don't count as one."
+      "page": "node-in-a-tab/files.md",
+      "line": "**`without`** names folders and files that are in neither.",
+      "asked": "What if the same folder stands in both lists?",
+      "decided": "It is left out."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "**`apart`** names folders that get pieces of their own, such as packages that can be fetched again. In the answer it is a list of `{ folder, pieces }`, one for each that is there, in the order in which they were named. `pieces` has nothing of them, not even their names.",
+      "asked": "What if `apart` names a file, or a link to a folder?",
+      "decided": "It counts as not there, stays in `pieces`, and isn't in the answer."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "**`apart`** names folders that get pieces of their own, such as packages that can be fetched again. In the answer it is a list of `{ folder, pieces }`, one for each that is there, in the order in which they were named. `pieces` has nothing of them, not even their names.",
+      "asked": "What does `folder` say in the answer if the path was written in another way?",
+      "decided": "The plain path: `project/node_modules` for `./project/node_modules/`, and the real place if a link was on the way."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "Both are lists of paths below the home folder, at any depth, such as `project/node_modules`. One that isn't there, or that lies inside another one that was named, counts as not named. A full path, and one that leads out of the home folder, fails with `EINVAL`, so that nobody believes that something was left out.",
+      "asked": "What of a path with a link on the way?",
+      "decided": "The link is followed. If it leads out of the home folder, that fails with `EINVAL`."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "Both are lists of paths below the home folder, at any depth, such as `project/node_modules`. One that isn't there, or that lies inside another one that was named, counts as not named. A full path, and one that leads out of the home folder, fails with `EINVAL`, so that nobody believes that something was left out.",
+      "asked": "What of an empty path, `.`, or a piece of text instead of a list?",
+      "decided": "All fail with `EINVAL`, because otherwise nothing would be left out and nobody would know."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "`restore({ pieces, apart, without })` takes what `save` gave. Any of `apart` can be missing, and then that folder isn't there and all the rest is. What `without` names is left alone if it is there already.",
+      "asked": "What of something that `without` names, that isn't there yet and that is in the save?",
+      "decided": "It comes back. Only what is there already is left alone."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "`restore({ pieces, apart, without })` takes what `save` gave. Any of `apart` can be missing, and then that folder isn't there and all the rest is. What `without` names is left alone if it is there already.",
+      "asked": "What if one of `apart` is damaged?",
+      "decided": "The whole call fails with `EINVAL` and nothing is written. Without that one all the rest comes back."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "`restore({ pieces, apart, without })` takes what `save` gave. Any of `apart` can be missing, and then that folder isn't there and all the rest is. What `without` names is left alone if it is there already.",
+      "asked": "What if the folder in which one of `apart` lies isn't in `pieces`, because they are from different saves?",
+      "decided": "That folder is made."
+    },
+    {
+      "page": "node-in-a-tab/files.md",
+      "line": "`restore({ pieces, apart, without })` takes what `save` gave. Any of `apart` can be missing, and then that folder isn't there and all the rest is. What `without` names is left alone if it is there already.",
+      "asked": "What if one of `apart` in `restore` lies in another one?",
+      "decided": "It fails with `EINVAL`, because leaving it out silently would lose files. `save` never gives that."
     },
     {
       "page": "node-in-a-tab/calls.md",
-      "line": null,
-      "asked": "What if `relay` names hosts and no module?",
-      "decided": "`start` works, and each encrypted connection to one of these hosts fails with `ECONNREFUSED` and says that the module is missing."
+      "line": "`save({ apart, without })` and `restore({ pieces, apart, without })`: The home folder as `Blob`s, and back, as [Files](files.md#keeping-them) says. From version 4 on",
+      "asked": "What does `restore` do with a plain list, as it took it before?",
+      "decided": "It fails with `ERR_INVALID_ARG_TYPE` and says what it takes. The list goes in as `{ pieces }`."
     },
     {
-      "page": "node-in-a-tab/layer.md",
-      "line": null,
-      "asked": "Where is the version for the browser of esbuild, rollup or lightningcss put, in npm's cache?",
-      "decided": "In a folder of its own there, ~/.npm/_wasm/NAME@VERSION (or below npm_config_cache). The first start fetches it with npm, so npm's settings for the registry count."
-    },
-    {
-      "page": "node-in-a-tab/layer.md",
-      "line": null,
-      "asked": "Does npm take packages for wasm32 when somebody names a processor with --cpu?",
-      "decided": "No. Then it does what was asked, as npm does."
-    },
-    {
-      "page": "node-in-a-tab/network.md",
-      "line": null,
-      "asked": "What does ask() do when start was given no relay.answer?",
-      "decided": "It fails with the message \"start was given no relay.answer\"."
-    },
-    {
-      "page": "node-in-a-tab/network.md",
-      "line": null,
-      "asked": "When is the file of NODE_EXTRA_CA_CERTS read, and what if it can't be?",
-      "decided": "The name is the one the program started with. The file is read once, at the first connection through the relay. If it can't be read, certificates is null and nothing is printed."
+      "page": "node-in-a-tab/files.md",
+      "line": "`save({ apart, without })` gives `{ pieces, apart }`. `pieces` is a list of `Blob`s with the home folder in them. A piece in which nothing changed is the very same object as last time, and only the others are made anew.",
+      "asked": "Are many small pieces put together now and then?",
+      "decided": "No longer, because pieces in which nothing had changed were made anew for it. So there can be more small pieces."
     }
   ]
 }

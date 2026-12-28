@@ -1,0 +1,33 @@
+{
+  "number": 4,
+  "kind": "build",
+  "part": "node-in-a-tab",
+  "worker": null,
+  "model": null,
+  "started": "2026-12-27T23:37:02.949Z",
+  "ended": "2026-12-27T23:37:02.949Z",
+  "state": "done",
+  "why": "It was there already, and somebody said that it was built from these pages.",
+  "cost": null,
+  "dollars": null,
+  "minutes": null,
+  "in_use": false,
+  "opened": "2026-12-27T23:37:02.949Z",
+  "made_from": {
+    "node-in-a-tab.md": "489249eecd6f1b90ad5fd126af9d1b673c2c37343307ca0ceea1d82a989b58dd",
+    "node-in-a-tab/calls.md": "5b4eb4ade97c0bd6696369a460ba63cb1635079e2bb154b8d7d675a5730b5ef9",
+    "node-in-a-tab/layer.md": "401fbd297f6d139e1f55e3c6f954db630dfb4d90da532ad079a7121fc8b42970",
+    "node-in-a-tab/kernel.md": "577b2391da20a65348fb2814ac8aebe2ae284de1228fd48e24396a70a4a2f225",
+    "node-in-a-tab/files.md": "dbd3bf56da279cfaa75aeaea136cfeef8cb1e782d3779a55486e0c7ae4fc8cc0",
+    "node-in-a-tab/pages.md": "17d976694a2631e121f0950075581a57f56e80e6d22a084268b73136f62f5e3e",
+    "node-in-a-tab/network.md": "57d75b5c880ce9fb8de1ec5468d6a36e9791d870ddc9e6ac6d8532b64f4286d8"
+  },
+  "hashes": {
+    "made": [
+      "add82678a7f56b9ad05b0039c494424500bfe07594c42ebc2ca51aaedfe533fe",
+      "b56fe708441c10feaec32ae53092302c95e4fcb5032833a687ec682eff79a797"
+    ]
+  },
+  "packs": [],
+  "was_in_use": "2026-12-28T00:02:40.289Z"
+}

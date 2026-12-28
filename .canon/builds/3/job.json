@@ -23,7 +23,7 @@
     "packs/node.md": "6392431e02a850816a5ec7773533c27b9da2ad2252703e9ea5ac3a9854bcd635",
     "packs/storage.md": "44d766684965db135e2c0ad687b3b3814a05aeff55858ac6f79ea33bf3761d2f"
   },
-  "in_use": true,
+  "in_use": false,
   "packs": [
     {
       "name": "node",
@@ -33,5 +33,6 @@
       "name": "storage",
       "chosen": true
     }
-  ]
+  ],
+  "was_in_use": "2026-12-27T23:37:02.949Z"
 }

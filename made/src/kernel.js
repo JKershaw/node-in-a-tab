@@ -286,7 +286,9 @@ const calls = {
   makeFolder(path) { sys.mkdirs(full(path), 0o755); },
   rename(from, to) { sys.rename(full(from), full(to)); },
   remove(path) { sys.removeAll(full(path)); },
-  save: (without) => saving.save(home, without), restore: (blob, without) => saving.restore(home, blob, without),
+  // Of a list that is the same as last time only the key goes to the page, so that a save costs no more when there is much that hasn't changed
+  save: async (apart, without) => { const r = await saving.save(home, apart, without), brief = ({ same, pieces, ...x }) => same ? x : { ...x, pieces }; return { ...brief(r), apart: r.apart.map(brief) }; },
+  restore: (blob, apart, without) => saving.restore(home, blob, apart, without),
   watch(id, path) { const w = { id, path: full(path) }; wants.set(id, w); look(w); },
   refused(host, yes) { if (yes) sys.keep('relay:' + host, new Uint8Array([1]), true); const waiting = asking.get(host) ?? []; asking.delete(host); for (const reply of waiting) reply(yes); },
   hearPorts() { hearing = true; ports.listening(); },

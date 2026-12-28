@@ -9,7 +9,7 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "start": "node serve.js",
-    "test": "node test/files.mjs && node test/save.mjs && node test/save-busy.mjs && node test/github.mjs && node test/lines.cjs && node test/pages.cjs && node test/version4.cjs && node test/version5.cjs && node test/relay.cjs && node test/refused.cjs",
+    "test": "node test/files.mjs && node test/save.mjs && node test/apart.mjs && node test/save-busy.mjs && node test/github.mjs && node test/lines.cjs && node test/pages.cjs && node test/version4.cjs && node test/version5.cjs && node test/relay.cjs && node test/refused.cjs",
     "node-tests": "node tools/node-tests.cjs",
     "measure": "node tools/measure.cjs && node tools/measure-home.cjs"
   },

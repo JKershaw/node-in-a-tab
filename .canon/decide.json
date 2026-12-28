@@ -83,7 +83,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -113,7 +113,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -173,7 +173,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -244,7 +244,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -274,7 +274,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -304,7 +304,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -334,10 +334,411 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
     "asked": "When is the file of NODE_EXTRA_CA_CERTS read, and what if it can't be?"
+  },
+  {
+    "number": 12,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/files.md",
+        "line": "Both are lists of paths below the home folder, at any depth, such as `project/node_modules`. One that isn't there, or that lies inside another one that was named, counts as not named. A full path, and one that leads out of the home folder, fails with `EINVAL`, so that nobody believes that something was left out."
+      }
+    ],
+    "text": "The pages don't say it: Does a path in `without` count when it lies in a folder that `apart` names? The builder chose: No, as the line says: it counts as not named, whichever of the two lists each is in. So `node_modules/.cache` is saved with `node_modules`.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "Does a path in `without` count when it lies in a folder that `apart` names?"
+  },
+  {
+    "number": 13,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/files.md",
+        "line": "**`without`** names folders and files that are in neither."
+      }
+    ],
+    "text": "The pages don't say it: What if the same folder stands in both lists? The builder chose: It is left out.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What if the same folder stands in both lists?"
+  },
+  {
+    "number": 14,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/files.md",
+        "line": "**`apart`** names folders that get pieces of their own, such as packages that can be fetched again. In the answer it is a list of `{ folder, pieces }`, one for each that is there, in the order in which they were named. `pieces` has nothing of them, not even their names."
+      }
+    ],
+    "text": "The pages don't say it: What if `apart` names a file, or a link to a folder? The builder chose: It counts as not there, stays in `pieces`, and isn't in the answer.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What if `apart` names a file, or a link to a folder?"
+  },
+  {
+    "number": 15,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/files.md",
+        "line": "**`apart`** names folders that get pieces of their own, such as packages that can be fetched again. In the answer it is a list of `{ folder, pieces }`, one for each that is there, in the order in which they were named. `pieces` has nothing of them, not even their names."
+      }
+    ],
+    "text": "The pages don't say it: What does `folder` say in the answer if the path was written in another way? The builder chose: The plain path: `project/node_modules` for `./project/node_modules/`, and the real place if a link was on the way.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What does `folder` say in the answer if the path was written in another way?"
+  },
+  {
+    "number": 16,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/files.md",
+        "line": "Both are lists of paths below the home folder, at any depth, such as `project/node_modules`. One that isn't there, or that lies inside another one that was named, counts as not named. A full path, and one that leads out of the home folder, fails with `EINVAL`, so that nobody believes that something was left out."
+      }
+    ],
+    "text": "The pages don't say it: What of a path with a link on the way? The builder chose: The link is followed. If it leads out of the home folder, that fails with `EINVAL`.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What of a path with a link on the way?"
+  },
+  {
+    "number": 17,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/files.md",
+        "line": "Both are lists of paths below the home folder, at any depth, such as `project/node_modules`. One that isn't there, or that lies inside another one that was named, counts as not named. A full path, and one that leads out of the home folder, fails with `EINVAL`, so that nobody believes that something was left out."
+      }
+    ],
+    "text": "The pages don't say it: What of an empty path, `.`, or a piece of text instead of a list? The builder chose: All fail with `EINVAL`, because otherwise nothing would be left out and nobody would know.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What of an empty path, `.`, or a piece of text instead of a list?"
+  },
+  {
+    "number": 18,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/files.md",
+        "line": "`restore({ pieces, apart, without })` takes what `save` gave. Any of `apart` can be missing, and then that folder isn't there and all the rest is. What `without` names is left alone if it is there already."
+      }
+    ],
+    "text": "The pages don't say it: What of something that `without` names, that isn't there yet and that is in the save? The builder chose: It comes back. Only what is there already is left alone.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What of something that `without` names, that isn't there yet and that is in the save?"
+  },
+  {
+    "number": 19,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/files.md",
+        "line": "`restore({ pieces, apart, without })` takes what `save` gave. Any of `apart` can be missing, and then that folder isn't there and all the rest is. What `without` names is left alone if it is there already."
+      }
+    ],
+    "text": "The pages don't say it: What if one of `apart` is damaged? The builder chose: The whole call fails with `EINVAL` and nothing is written. Without that one all the rest comes back.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What if one of `apart` is damaged?"
+  },
+  {
+    "number": 20,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/files.md",
+        "line": "`restore({ pieces, apart, without })` takes what `save` gave. Any of `apart` can be missing, and then that folder isn't there and all the rest is. What `without` names is left alone if it is there already."
+      }
+    ],
+    "text": "The pages don't say it: What if the folder in which one of `apart` lies isn't in `pieces`, because they are from different saves? The builder chose: That folder is made.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What if the folder in which one of `apart` lies isn't in `pieces`, because they are from different saves?"
+  },
+  {
+    "number": 21,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/files.md",
+        "line": "`restore({ pieces, apart, without })` takes what `save` gave. Any of `apart` can be missing, and then that folder isn't there and all the rest is. What `without` names is left alone if it is there already."
+      }
+    ],
+    "text": "The pages don't say it: What if one of `apart` in `restore` lies in another one? The builder chose: It fails with `EINVAL`, because leaving it out silently would lose files. `save` never gives that.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What if one of `apart` in `restore` lies in another one?"
+  },
+  {
+    "number": 22,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/calls.md",
+        "line": "`save({ apart, without })` and `restore({ pieces, apart, without })`: The home folder as `Blob`s, and back, as [Files](files.md#keeping-them) says. From version 4 on"
+      }
+    ],
+    "text": "The pages don't say it: What does `restore` do with a plain list, as it took it before? The builder chose: It fails with `ERR_INVALID_ARG_TYPE` and says what it takes. The list goes in as `{ pieces }`.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What does `restore` do with a plain list, as it took it before?"
+  },
+  {
+    "number": 23,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/files.md",
+        "line": "`save({ apart, without })` gives `{ pieces, apart }`. `pieces` is a list of `Blob`s with the home folder in them. A piece in which nothing changed is the very same object as last time, and only the others are made anew."
+      }
+    ],
+    "text": "The pages don't say it: Are many small pieces put together now and then? The builder chose: No longer, because pieces in which nothing had changed were made anew for it. So there can be more small pieces.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "Are many small pieces put together now and then?"
+  },
+  {
+    "number": 24,
+    "kind": "packs",
+    "about": [
+      {
+        "page": "node-in-a-tab.md",
+        "line": null
+      }
+    ],
+    "text": "It was made with Node and Storage. Keep it like that?",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep it like that",
+        "does": "keep",
+        "changes": [
+          {
+            "page": "node-in-a-tab.md",
+            "old": null,
+            "new": "Made with [Node](packs/node.md) and [Storage](packs/storage.md)."
+          }
+        ]
+      },
+      {
+        "letter": "b",
+        "text": "No, the next builder may choose again",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "packs": {
+      "node-in-a-tab": [
+        "node",
+        "storage"
+      ]
+    }
   }
 ]
