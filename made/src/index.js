@@ -97,8 +97,9 @@ export async function start({ name = 'user', onStage = () => {}, relay, pages } 
   function showFrom(port) {
     if (!where || frames.has(port) || typeof document === 'undefined') return;
     const f = document.createElement('iframe'); f.hidden = true; f.style.display = 'none'; f.setAttribute('aria-hidden', 'true'); f.title = `Port ${port}`; f.src = `${where(port)}${SMALL}?${key}`; frames.set(port, f); (document.body ?? document.documentElement).append(f);
-    // A page that is shown at once has to find this frame there. Longer than a second nobody waits for it
-    let ok; const there = new Promise((r) => { ok = r; }); there.done = ok; connected.set(port, there); setTimeout(ok, 1000);
+    // A page that is shown at once has to find this frame there. Until it is, the service worker would take the page for one of another tab that
+    // has the same address. So a busy computer is waited for. Once the frame has loaded, or can't be, it's a second more at most
+    let ok; const there = new Promise((r) => { ok = r; }); there.done = ok; connected.set(port, there); f.addEventListener('load', () => setTimeout(ok, 1000), { once: true }); setTimeout(ok, 10000);
   }
   // Each frame costs the browser a process. A page that is still shown then gets a new one when it asks
   const forget = (port) => { if (!open.has(port)) { frames.get(port)?.remove(); frames.delete(port); } };
@@ -106,7 +107,7 @@ export async function start({ name = 'user', onStage = () => {}, relay, pages } 
     if (typeof x?.nodeInATab !== 'string' || !where) return;
     for (const [port, f] of frames) if (f.contentWindow === source && where(port) === origin) {
       if (x.nodeInATab === 'line') { const c = new MessageChannel(); kernel.postMessage({ call: 'line', args: [port, c.port1] }, [c.port1]); source.postMessage({ nodeInATab: 'line' }, origin, [c.port2]); connected.get(port)?.done(); }
-      if (x.nodeInATab === 'failed') console.error(`Node in a tab: the page of port ${port} can't be shown. ${x.why}`);
+      if (x.nodeInATab === 'failed') connected.get(port)?.done(), console.error(`Node in a tab: the page of port ${port} can't be shown. ${x.why}`);
       return;
     }
     const port = +/\/\/(\d+)/.exec(origin)?.[1]; if (x.nodeInATab === 'whose' && port && where(port) === origin) { showFrom(port); source.postMessage({ nodeInATab: 'whose', key }, origin); }

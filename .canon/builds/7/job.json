@@ -1,0 +1,61 @@
+{
+  "number": 7,
+  "kind": "build",
+  "part": "node-in-a-tab",
+  "worker": "Harbour (through the owner's relay)",
+  "model": null,
+  "started": "2026-12-28T02:39:58.004Z",
+  "ended": "2026-12-28T03:07:43.152Z",
+  "state": "done",
+  "why": null,
+  "cost": null,
+  "dollars": 20,
+  "minutes": 90,
+  "from": 6,
+  "changed": [
+    {
+      "page": "node-in-a-tab/pages.md",
+      "line": "**Several tabs** of one browser may each run a program on the same port, and then share its address. Each frame shows what the program in its own tab gives, also when two tabs load the same address in the same moment."
+    }
+  ],
+  "made_from": {
+    "node-in-a-tab.md": "489249eecd6f1b90ad5fd126af9d1b673c2c37343307ca0ceea1d82a989b58dd",
+    "node-in-a-tab/calls.md": "2ef1b43fa0852f48de1793c4d5949aa561b42a19b2c85e672e06917f0906f0df",
+    "node-in-a-tab/layer.md": "401fbd297f6d139e1f55e3c6f954db630dfb4d90da532ad079a7121fc8b42970",
+    "node-in-a-tab/kernel.md": "577b2391da20a65348fb2814ac8aebe2ae284de1228fd48e24396a70a4a2f225",
+    "node-in-a-tab/files.md": "d8b52c711574785a4e649798d5759d970f96cb41b1402168e618cd744afb8d5a",
+    "node-in-a-tab/pages.md": "3a03b10d3db63fda7c7f4ebf781fe00502fb11c89edf8a69d68053772732cdb7",
+    "node-in-a-tab/network.md": "57d75b5c880ce9fb8de1ec5468d6a36e9791d870ddc9e6ac6d8532b64f4286d8",
+    "packs/node.md": "6392431e02a850816a5ec7773533c27b9da2ad2252703e9ea5ac3a9854bcd635",
+    "packs/storage.md": "44d766684965db135e2c0ad687b3b3814a05aeff55858ac6f79ea33bf3761d2f"
+  },
+  "in_use": true,
+  "packs": [
+    {
+      "name": "node",
+      "chosen": true
+    },
+    {
+      "name": "storage",
+      "chosen": true
+    }
+  ],
+  "harbour": {
+    "job": "a312461d-29f0-4cac-8ea1-48d124c5b36a",
+    "dispatch_id": "2d457f1c-ac9f-4794-bb85-695360faab68",
+    "spool": null,
+    "refused": [],
+    "stop": null
+  },
+  "files": "c5b4138f15ab55db5bc5aa5d052916e0d57e46a0de91db2afc5eed441c31d985",
+  "hashes": {
+    "made": [
+      "252d849b9858e0a0dab7eed021d70d204c34505fb806238ec7a5e2bba50f04ae",
+      "c5b4138f15ab55db5bc5aa5d052916e0d57e46a0de91db2afc5eed441c31d985"
+    ],
+    "from": [
+      "9dbf4f16af772d12681da53cbfac2d256a24bf3a1cc87e766a61c461638a5306",
+      "1aea853e57017bf78a5f0f66584b84734e2fa319f99a2fb54c94615924ef26c5"
+    ]
+  }
+}

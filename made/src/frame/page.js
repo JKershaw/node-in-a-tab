@@ -17,9 +17,9 @@ if (hidden && key === 'kernel') {
   });
   parent.postMessage({ nodeInATab: 'kernel', can: crossOriginIsolated, limit: limit() }, '*');
 } else if (hidden) {
-  const ask = () => parent.postMessage({ nodeInATab: 'line', key }, '*'); let ready;
-  addEventListener('message', async (e) => { if (e.source !== parent) return; const w = await ready; if (e.data?.nodeInATab === 'line') w().postMessage({ t: 'line', key }, e.ports); else if (e.data?.nodeInATab === 'stay') w().postMessage({ t: 'stay' }); });
-  navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.t === 'line') ask(); });
+  const ask = () => parent.postMessage({ nodeInATab: 'line', key }, '*'), pages = new Set(); let ready;       // `pages`: what the service worker knows to belong to this tab. It forgets that when the browser ends it
+  addEventListener('message', async (e) => { if (e.source !== parent) return; const w = await ready; if (e.data?.nodeInATab === 'line') w().postMessage({ t: 'line', key, pages: [...pages] }, e.ports); else if (e.data?.nodeInATab === 'stay') w().postMessage({ t: 'stay' }); });
+  navigator.serviceWorker?.addEventListener('message', (e) => { if (e.data?.t === 'line') ask(); else if (e.data?.t === 'yours') { pages.add(e.data.id); if (pages.size > 1000) pages.delete(pages.values().next().value); } });
   ready = worker(); ready.then(ask, (e) => parent.postMessage({ nodeInATab: 'failed', key, why: e.message }, '*'));
 } else (async () => {
   const frames = above(); if (!frames.length) return say('This page comes out of a program that runs in another tab. It can only be shown there.');
@@ -28,7 +28,7 @@ if (hidden && key === 'kernel') {
   try {
     const w = await worker(), found = await Promise.race([whose, new Promise((ok) => setTimeout(ok, 5000))]);
     if (!found) return say('Nothing around this page runs a program for it.');
-    const c = new MessageChannel(), there = new Promise((ok) => { c.port1.onmessage = (e) => ok(e.data); }); w().postMessage({ t: 'ticket', key: found, address: location.pathname + location.search }, [c.port2]);
+    const c = new MessageChannel(), there = new Promise((ok) => { c.port1.onmessage = (e) => ok(e.data); }); w().postMessage({ t: 'ticket', key: found }, [c.port2]);
     if (await there) location.reload(); else say('The program could not be reached. Loading this page again may help.');
   } catch (e) { say(e.message); }
 })();

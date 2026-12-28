@@ -1,0 +1,17 @@
+{
+  "node-in-a-tab": [
+    {
+      "page": "node-in-a-tab/pages.md",
+      "line": "**Several tabs** of one browser may each run a program on the same port, and then share its address. Each frame shows what the program in its own tab gives, also when two tabs load the same address in the same moment.",
+      "answer": false,
+      "by": "person",
+      "build": 6,
+      "check": null,
+      "when": "2026-12-28T02:39:56.062Z",
+      "mend": true,
+      "revision": "610f288e7866e97696530fb18e9862ee8d5f550e",
+      "dirty": true,
+      "saw": "Two tabs, each with its own program on port 4555, loaded the page in the same moment, and each showed the other one's. The service worker keeps its tickets by address only, and both had the same address, so the first frame that loaded again took the ticket of the other. It happens seldom, when the computer is busy."
+    }
+  ]
+}

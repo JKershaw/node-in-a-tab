@@ -765,7 +765,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -795,7 +795,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -825,7 +825,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -855,7 +855,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -885,7 +885,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -915,7 +915,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -945,7 +945,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -975,7 +975,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -1005,7 +1005,7 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
@@ -1035,10 +1035,100 @@
         "does": "nothing"
       }
     ],
-    "state": "open",
+    "state": "dropped",
     "answer": null,
     "job": null,
     "part": "node-in-a-tab",
     "asked": "What is the `pid` of a command that doesn't exist or can't be run, and so never was a process?"
+  },
+  {
+    "number": 35,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/pages.md",
+        "line": "**Several tabs** of one browser may each run a program on the same port, and then share its address. Each frame shows what the program in its own tab gives, also when two tabs load the same address in the same moment."
+      }
+    ],
+    "text": "The pages don't say it: How long may onPort wait for the hidden frame that keeps a second tab from getting the first one's page? The builder chose: Until it has connected, a second after it has loaded, or 10 seconds, whichever is first. Before, it was one second, so on a busy computer a port can be told of later.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "How long may onPort wait for the hidden frame that keeps a second tab from getting the first one's page?"
+  },
+  {
+    "number": 36,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/pages.md",
+        "line": "**Several tabs** of one browser may each run a program on the same port, and then share its address. Each frame shows what the program in its own tab gives, also when two tabs load the same address in the same moment."
+      }
+    ],
+    "text": "The pages don't say it: Where does a form go that the page around a frame sends into it, when several tabs share the address? The builder chose: To the program of its own tab. The small page comes first, and the browser then sends the form once more. Before, it went to the tab that had connected last.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "Where does a form go that the page around a frame sends into it, when several tabs share the address?"
+  },
+  {
+    "number": 37,
+    "kind": "decided",
+    "about": [
+      {
+        "page": "node-in-a-tab/pages.md",
+        "line": "**Several tabs** of one browser may each run a program on the same port, and then share its address. Each frame shows what the program in its own tab gives, also when two tabs load the same address in the same moment."
+      }
+    ],
+    "text": "The pages don't say it: What does a page get whose tab is known, but has no connection for the port any more, while another tab has one? The builder chose: An error, or for a whole page the small page that connects anew. Never the other tab's program.",
+    "seen": null,
+    "picture": null,
+    "answers": [
+      {
+        "letter": "a",
+        "text": "Yes, keep that",
+        "does": "keep"
+      },
+      {
+        "letter": "b",
+        "text": "It makes no difference",
+        "does": "nothing"
+      }
+    ],
+    "state": "open",
+    "answer": null,
+    "job": null,
+    "part": "node-in-a-tab",
+    "asked": "What does a page get whose tab is known, but has no connection for the port any more, while another tab has one?"
   }
 ]

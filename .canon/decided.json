@@ -1,64 +1,22 @@
 {
   "node-in-a-tab": [
     {
-      "page": "node-in-a-tab/calls.md",
-      "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time",
-      "asked": "What does `memory` say before the browser has given its first number, which takes up to a minute when a shell is open?",
-      "decided": "`null`. Measuring begins with `start`, and again with each question. A second one follows the first by itself, because the first leaves out some programs."
+      "page": "node-in-a-tab/pages.md",
+      "line": "**Several tabs** of one browser may each run a program on the same port, and then share its address. Each frame shows what the program in its own tab gives, also when two tabs load the same address in the same moment.",
+      "asked": "How long may onPort wait for the hidden frame that keeps a second tab from getting the first one's page?",
+      "decided": "Until it has connected, a second after it has loaded, or 10 seconds, whichever is first. Before, it was one second, so on a busy computer a port can be told of later."
     },
     {
-      "page": "node-in-a-tab/calls.md",
-      "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time",
-      "asked": "The browser counts files and Node's library, which all programs share, once for each program. Which number is given?",
-      "decided": "They count once, as large as they are at the moment of asking. The rest is the browser's last number. Memory that programs share only among themselves counts for each."
+      "page": "node-in-a-tab/pages.md",
+      "line": "**Several tabs** of one browser may each run a program on the same port, and then share its address. Each frame shows what the program in its own tab gives, also when two tabs load the same address in the same moment.",
+      "asked": "Where does a form go that the page around a frame sends into it, when several tabs share the address?",
+      "decided": "To the program of its own tab. The small page comes first, and the browser then sends the form once more. Before, it went to the tab that had connected last."
     },
     {
-      "page": "node-in-a-tab/calls.md",
-      "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time",
-      "asked": "What counts for a program that sleeps, such as a shell waiting for a key? The browser can't ask it.",
-      "decided": "5 MB, the usual size of a waiting program. One that holds much and sleeps in `spawnSync` is counted too low."
-    },
-    {
-      "page": "node-in-a-tab/calls.md",
-      "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time",
-      "asked": "What is `most`, when the browser only tells the limit for JavaScript?",
-      "decided": "That limit and the 2 GB to which the files can grow, together 6,240 MB in Chromium 161. Buffers have a limit of their own that the browser doesn't tell, so with very large ones `memory` can be more."
-    },
-    {
-      "page": "node-in-a-tab/calls.md",
-      "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time",
-      "asked": "Does the memory of the pages count, that programs serve or that uses the runtime?",
-      "decided": "No. Only what runs the programs and holds the files: the kernel, the programs and their threads."
-    },
-    {
-      "page": "node-in-a-tab/calls.md",
-      "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time",
-      "asked": "What is `parent` when the one that started a program has ended?",
-      "decided": "Still its number, as the line says, although it isn't in the list any more. `null` is only for what `run` started."
-    },
-    {
-      "page": "node-in-a-tab/calls.md",
-      "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time",
-      "asked": "What is `since` counted from?",
-      "decided": "As `Date.now()`: milliseconds since 1970."
-    },
-    {
-      "page": "node-in-a-tab/calls.md",
-      "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time",
-      "asked": "Are threads listed?",
-      "decided": "No. They belong to their program, as in `ps`."
-    },
-    {
-      "page": "node-in-a-tab/calls.md",
-      "line": "`figures()`: A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time",
-      "asked": "What does it do after `stop()`?",
-      "decided": "It fails with `ESRCH`, as the other calls do."
-    },
-    {
-      "page": "node-in-a-tab/calls.md",
-      "line": "`pid`: The number of its process",
-      "asked": "What is the `pid` of a command that doesn't exist or can't be run, and so never was a process?",
-      "decided": "A number of its own that nobody else gets. It is never in `figures()`."
+      "page": "node-in-a-tab/pages.md",
+      "line": "**Several tabs** of one browser may each run a program on the same port, and then share its address. Each frame shows what the program in its own tab gives, also when two tabs load the same address in the same moment.",
+      "asked": "What does a page get whose tab is known, but has no connection for the port any more, while another tab has one?",
+      "decided": "An error, or for a whole page the small page that connects anew. Never the other tab's program."
     }
   ]
 }

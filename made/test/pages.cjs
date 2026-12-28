@@ -102,6 +102,45 @@ check([113], 'two tabs that run something under the same address each see their 
   const old = t; t = { ...old, page: await old.page.context().newPage() }; t.write = (files) => t.page.evaluate(async (f) => { for (const k in f) await runtime.files.write(k, f[k]); }, files); await t.page.goto(t.base + 'LICENSES.txt'); await t.page.evaluate(async () => { const { start } = await import('/dist/node-in-a-tab.js'); globalThis.runtime = await start({ name: 'demo' }); });
   try { const s2 = await serve(src('second')); const g = await show(s2.address, () => document.title === 'second'); assert.equal(await g.evaluate(async () => (await fetch('/w')).text()), 'second'); assert.equal(await f.evaluate(async () => (await fetch('/w')).text()), 'first'); const g2 = await show(s2.address, () => document.title === 'second'); await g2.drop(); } finally { await t.page.close(); t = old; } const f2 = await show(s.address, () => document.title === 'first'); await f2.drop(); await f.drop(); await s.end();
 });
+// Two new tabs with a program each on port 3013. `late`: a busy computer, where small pages hear up to so many ms late that they may load again. `hold`: how long the second tab's hidden frame takes to come
+async function twoTabs({ late = 0, hold = 0 }, fn) {
+  const tabs = [];
+  try {
+    for (const who of ['first', 'second']) {
+      const p = await t.page.context().newPage(); tabs.push({ p, who });
+      if (late) await p.addInitScript((most) => { if (!/^\d+--/.test(location.hostname) || location.pathname === '/node-in-a-tab.html') return; const d = Object.getOwnPropertyDescriptor(MessagePort.prototype, 'onmessage'); Object.defineProperty(MessagePort.prototype, 'onmessage', { ...d, set(f) { d.set.call(this, document.title === 'Node in a tab' ? (e) => setTimeout(f, Math.random() * most, e) : f); } }); }, late);
+      if (hold && who === 'second') await p.route(/node-in-a-tab\.html\?(?!kernel)/, async (r) => { await wait(hold); await r.continue(); });
+      await p.goto(t.base + 'LICENSES.txt'); tabs.at(-1).address = await p.evaluate(async (who) => {
+        const { start } = await import('/dist/node-in-a-tab.js'); document.body.replaceChildren(); globalThis.runtime = await start({ name: 'demo' }); const port = new Promise((ok) => runtime.onPort((x) => x.open && ok(x.address)));
+        await runtime.files.write('/home/demo/s.js', `require('http').createServer((q,s)=>{if(q.url==='/w')return s.end('${who}');if(q.url==='/w.js'){s.setHeader('Content-Type','text/javascript');return s.end('onmessage=()=>fetch("/w").then(r=>r.text()).then(postMessage)')}let b='';q.on('data',d=>b+=d).on('end',()=>{s.setHeader('Content-Type','text/html');s.end('<title>${who}</title><p id=got>'+q.method+' '+b+'</p><form method=post action=/sent></form>')})}).listen(3013)`); await runtime.run({ command: 'node', args: ['s.js'] }); return port;
+      }, who);
+    }
+    const frames = async ({ p, address }, n = 1) => { const l = await p.evaluateHandle(([a, n]) => Array.from({ length: n }, () => { const f = document.createElement('iframe'); f.src = a; document.body.append(f); return f; }), [address, n]); return Promise.all(Array.from({ length: n }, async (_, i) => (await l.evaluateHandle((l, i) => l[i], i)).asElement().contentFrame())); };
+    const title = (f) => until(() => f.evaluate(() => document.readyState === 'complete' && document.title !== 'Node in a tab' && document.title), 15000);
+    await fn(tabs, frames, title);
+  } finally { for (const { p } of tabs) await p.close(); }
+}
+check([113], 'two tabs load the same address in the same moment, on a busy computer', () => twoTabs({ late: 300 }, async (tabs, frames, title) => {
+  for (let i = 0; i < 5; i++) { const l = await Promise.all(tabs.map((x) => frames(x, 4))); assert.deepEqual(await Promise.all(l.map((l) => Promise.all(l.map(title)))), tabs.map((x) => Array(4).fill(x.who))); }
+}));
+check([113], 'two tabs, and the page around the frame sends a form into it', () => twoTabs({}, async (tabs, frames, title) => {
+  for (const { p, who, address } of tabs) { const [f] = await frames({ p, address: 'about:blank' }); await p.evaluate((a) => { const i = [...document.querySelectorAll('iframe')].at(-1), f = document.createElement('form'); i.contentWindow.name = 'target'; f.method = 'post'; f.action = a + '/sent'; f.target = 'target'; f.innerHTML = '<input name=a value=hello>'; document.body.append(f); f.submit(); }, address); await f.waitForURL(/\/sent$/); assert.equal(await title(f), who); assert.equal(await f.evaluate(() => document.getElementById('got').textContent), 'POST a=hello'); }
+}));
+check([113], 'the hidden frame of the second tab comes late', () => twoTabs({ hold: 2500 }, async ([, b], frames, title) => { const [f] = await frames(b); assert.equal(await title(f), 'second'); }));
+check([113, 111], 'two tabs, and the browser ends the service worker: each page still gets its own', () => twoTabs({}, async (tabs, frames, title) => {
+  const pages = []; for (const x of tabs) { const [f] = await frames(x); await title(f); pages.push(f); }
+  const ways = {
+    'a busy page': async () => { const p = fetch('/w'), end = performance.now() + 1500; while (performance.now() < end); return (await p).text(); },
+    'a worker': () => new Promise((ok) => { globalThis.w ??= new Worker('/w.js'); w.onmessage = (e) => ok(e.data); w.postMessage(1); }),
+    'a worker from a blob': () => new Promise((ok) => { new Worker(URL.createObjectURL(new Blob([`fetch('${location.origin}/w').then((r) => r.text()).then(postMessage)`]))).onmessage = (e) => ok(e.data); }),
+    'a frame with srcdoc': async () => (await document.getElementById('own').contentWindow.fetch('/w')).text(),
+  };
+  // These two are there before the worker is ended. A frame with `srcdoc` that is made afterwards gets no answer in Chromium 149, whatever the service worker
+  for (const f of pages) { await f.evaluate(ways['a worker']); await f.evaluate(async () => { const i = document.createElement('iframe'); i.id = 'own'; i.srcdoc = 'x'; await new Promise((ok) => { i.onload = ok; document.body.append(i); }); }); }
+  for (const [name, way] of Object.entries(ways)) for (const i of [0, 1]) { await stopWorkers(); assert.equal(await pages[i].evaluate(way), tabs[i].who, `${name} in the ${tabs[i].who}`); }
+  await stopWorkers(); await pages[1].evaluate(async () => { document.cookie = 'of=second'; await fetch('/w'); }); await wait(300); assert.equal(await pages[0].evaluate(() => document.cookie), '');
+  for (const i of [0, 1]) { await stopWorkers(); await pages[i].evaluate(() => { document.title = 'Node in a tab'; document.forms[0].submit(); }).catch(() => {}); await pages[i].waitForURL(/\/sent$/); assert.equal(await title(pages[i]), tabs[i].who); }
+}));
 check([82], 'run with a folder that isn\'t there', async () => { assert.deepEqual(await ev(async () => { const l = []; for (const folder of ['/no/such', '/etc/passwd']) try { await runtime.run({ command: 'node', args: ['-e', '1'], folder }); l.push('ran'); } catch (e) { l.push(e instanceof Error, e.code); } return l; }), [true, 'ENOENT', true, 'ENOTDIR']); });
 check([89], 'serve.js: the page at /, the folder at /dist/, and the headers', async () => { for (const [p, type] of [['', 'text/html'], ['dist/node-in-a-tab.js', 'text/javascript'], ['dist/kernel.js', 'text/javascript'], ['nothing', 'text/plain']]) { const r = await fetch(t.base + p); assert.match(r.headers.get('content-type'), new RegExp(type)); assert.equal(r.status, p === 'nothing' ? 404 : 200); assert.equal(r.headers.get('cross-origin-opener-policy'), 'same-origin'); assert.equal(r.headers.get('cross-origin-embedder-policy'), 'credentialless'); } });
 check([90], 'the page for trying shows the port that opened last', async () => {
