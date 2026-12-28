@@ -14,6 +14,7 @@ What a page does with it. All of this is firm. These are the calls that Harbour 
 | `onNoAnswer(fn)` | `fn({ host, program, why })` when a program's request to another computer gets no answer. `why` is `refuses` if the host is there and refuses web pages, and `gone` if nobody is there. One host is told of once a second at most for each program. A request that then goes through the relay after all isn't told of |
 | `onPageError(fn)` | `fn({ port, kind, message, where })` when something goes wrong in a page that a program serves. `kind` is `error`, `promise` or `logged`, and `where` is the file and the line, such as `app.js:12`, if known |
 | `addToPages(script)` | Puts a script at the start of every page that programs serve from now on |
+| `figures()` | A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time |
 | `stop()` | Ends everything. `start` works again without loading the page anew |
 
 What `run` gives:
@@ -25,6 +26,7 @@ What `run` gives:
 | `end()` | Ends its input. In a terminal it does nothing |
 | `resize({ cols, rows })` | Tells it the size of its terminal |
 | `ask()` and `force()` | `SIGTERM` and `SIGKILL`, to it and all it started |
+| `pid` | The number of its process |
 | `ended` | A promise of `{ code }`. After `stop()` the code is 137 |
 
 - Every call that takes a function gives back another one, which ends it. The others give a promise, and fail with an `Error` whose `code` is Node's.
