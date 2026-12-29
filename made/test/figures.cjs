@@ -26,8 +26,15 @@ check('programs: who is alive, who started whom, since when, and threads aren\'t
     const { programs } = await runtime.figures(), to = Date.now(); await p.force(); await new Promise((ok) => setTimeout(ok, 100)); return { from, to, before, programs, pid: p.pid, after: (await runtime.figures()).programs };
   }, lasting);
   assert.deepEqual(r.before, []); assert.deepEqual(r.after, []); assert.equal(r.programs.length, 3, JSON.stringify(r.programs)); const [a, b, c] = r.programs;
-  assert.deepEqual(Object.keys(a), ['pid', 'parent', 'command', 'since']); assert.deepEqual([a.pid, a.parent, b.parent, c.parent], [r.pid, null, a.pid, b.pid]); assert.match(a.command, /^node -e new /); assert.match(b.command, /^sh -c node -e /); assert.equal(c.command, `node -e ${lasting} a b`);
+  assert.deepEqual(Object.keys(a), ['pid', 'parent', 'command', 'folder', 'since']); assert.deepEqual([a.pid, a.parent, b.parent, c.parent], [r.pid, null, a.pid, b.pid]); assert.match(a.command, /^node -e new /); assert.match(b.command, /^sh -c node -e /); assert.equal(c.command, `node -e ${lasting} a b`);
   assert(r.from <= a.since && a.since <= b.since && b.since <= c.since && c.since <= r.to);
+});
+check('programs: in which folder each was started, also after a cd in a shell', async () => {
+  const r = await t.page.evaluate(async (lasting) => {
+    await runtime.files.makeFolder('/home/demo/shop'); const p = await runtime.run({ command: 'sh', args: ['-c', `cd shop && node -e "${lasting}"; true`], folder: '/home/demo' }), q = await runtime.run({ command: 'node', args: ['-e', lasting] });
+    await new Promise((ok) => setTimeout(ok, 900)); const { programs } = await runtime.figures(); await p.force(); await q.force(); return programs.map((x) => [x.command.split(' ')[0], x.folder]);
+  }, lasting);
+  assert.deepEqual(r.sort(), [['node', '/home/demo'], ['node', '/home/demo/shop'], ['sh', '/home/demo']]);
 });
 check('memory: files count once, however many programs there are, and what a program holds counts', async () => {
   const idle = await between(15, 100), base = idle.memory / MB; console.log('   idle', Math.round(base), 'MB of', Math.round(idle.most / MB)); assert(idle.most > idle.memory);

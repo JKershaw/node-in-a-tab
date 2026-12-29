@@ -95,7 +95,7 @@ const fullPath = (cwd) => (p) => p[0] === '/' ? p : `${cwd}/${p}`;
 function launch({ file, args, env, cwd, parent, run, tty, group, umask = 0o22, fds, own }) {
   if (JSON.stringify([args, env]).length > (2 << 20)) fail('E2BIG');
   const what = resolve(sysFor(parent), file, args, env, fullPath(cwd ?? ownFolder(parent)), 0, own);
-  const slot = freeSlot(); if (!slot) fail('EAGAIN');
+  const slot = freeSlot(), began = cwd ?? ownFolder(parent); if (!slot) fail('EAGAIN');
   const pid = sys.newPid();
   sys.openSlot(slot, pid, parent?.slot ?? 0, cwd, umask, tty);
   const p = { pid, slot, parent: parent?.main?.pid ?? parent?.pid ?? 1, heir: parent?.main && parent.pid, run, tty, group: group ?? parent?.group ?? pid, ended: false, args: what.args, env: what.env, since: Date.now() };
@@ -103,7 +103,7 @@ function launch({ file, args, env, cwd, parent, run, tty, group, umask = 0o22, f
   let w = spare && (spare.ready || what.kind === 'node') ? spare : null;
   if (w) spare = null; else w = { worker: new Worker(programUrl) };
   p.worker = w.worker; programs.set(pid, p); bySlot[slot] = p;
-  tell({ born: { pid, parent: p.parent === 1 ? null : p.parent, command: p.args.join(' '), since: p.since } });
+  tell({ born: { pid, parent: p.parent === 1 ? null : p.parent, command: p.args.join(' '), folder: began, since: p.since } });
   listenTo(p);
   p.worker.onerror = (e) => { e.preventDefault?.(); if (p.ended) return; try { sys.give(slot, 2, 0, 900); sys.write(900, toBytes(`${e.message}\n`)); sys.close(900); } catch { /* it had none */ } end(p, 1, 0); };
   const go = () => p.worker.postMessage({ run: { slot, pid, ppid: p.parent, kind: what.kind, exe: what.exe, args: what.args, env: what.env, umask }, ...given });
