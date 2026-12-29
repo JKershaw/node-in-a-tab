@@ -38,7 +38,7 @@ The full list is in the [notes](made/NOTES.md). It is young, and an experiment.
 
 ## How it is made
 
-It was built with [Canon](https://github.com/JKershaw/canon-research): people write pages that say what should be true, and AI builds from those pages and checks the result.
+It was built with [Canon](https://github.com/JKershaw/canon): people write pages that say what should be true, and AI builds from those pages and checks the result.
 
 | Folder | What is in it |
 | --- | --- |
