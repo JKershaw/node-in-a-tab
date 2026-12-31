@@ -7,17 +7,18 @@ What a page does with it. All of this is firm. These are the calls that Harbour 
 | Call | What it does |
 | --- | --- |
 | `run({ command, args, folder, env, size })` | Starts a program and gives a promise of it, kept as soon as it is alive. `size` is `{ cols, rows }`, and gives it a terminal. A command `shell` is `sh`. Without `folder` it is the home folder. `env` is added to `HOME`, `PATH`, `USER`, `TERM` and `LANG`. A command that doesn't exist is a program that says so and ends with 127, and a file that isn't marked for running one that ends with 126. If `folder` doesn't exist, there is no program: the promise fails with `ENOENT` |
-| `onPort(fn)` | `fn({ port, open, address, program })` each time a port opens or closes. Before it says that one has opened, it asks it for `/` once with `GET`, as a browser would, and waits up to 2 seconds. One that answers 426 isn't reported, and one that says nothing is reported then. `program` is what `run` returned, however deep inside it the server is |
+| `onPort(fn)` | `fn({ port, open, address, program })` each time a port opens or closes. Before it says that one has opened, it asks it for `/` once with `GET`, as a browser would, and waits up to 2 seconds. One that answers 426 isn't reported, neither when it opens nor when it closes, whatever else it says in that answer and however slowly it comes, and one that says nothing is reported then. `program` is what `run` returned, however deep inside it the server is |
 | `onLink(fn)` | `fn(address)` when a program runs `xdg-open` or `open` |
 | `files` | `read(path)` gives bytes, `write(path, data)` takes bytes or text, `list(path)` gives `{ name, folder }` for each thing, `makeFolder(path)`, `rename(from, to)`, `remove(path)`, `watch(path, fn)` |
 | `save({ apart, without })` and `restore({ pieces, apart, without })` | The home folder as `Blob`s, and back, as [Files](files.md#keeping-them) says. From version 4 on |
 | `onNoAnswer(fn)` | `fn({ host, program, why })` when a program's request to another computer gets no answer. `why` is `refuses` if the host is there and refuses web pages, and `gone` if nobody is there. One host is told of once a second at most for each program. A request that then goes through the relay after all isn't told of |
-| `onPageError(fn)` | `fn({ port, kind, message, where })` when something goes wrong in a page that a program serves. `kind` is `error`, `promise` or `logged`, and `where` is the file and the line, such as `app.js:12`, if known |
-| `addToPages(script)` | Puts a script at the start of every page that programs serve from now on |
+| `onPageError(fn)` | `fn({ port, kind, message, where })` when something goes wrong in a page that a program serves. `kind` is `error`, `promise` or `logged`, and `where` is the file and the line, such as `app.js:12`, if known. What goes wrong in a worker of that page, or in a frame inside it that the same port serves, counts too, and each thing is told of once |
+| `addToPages(script)` | Puts a script at the start of every page that programs serve from now on, as [Pages](pages.md#our-script) says |
 | `figures()` | A promise of `{ memory, most, programs }`. `memory` is how many bytes all of it uses and `most` how many it can have, each `null` if the browser doesn't tell. `programs` has `{ pid, parent, command, folder, since }` for every process that is alive, `parent` being the `pid` of the one that started it or `null`, `command` its command line, `folder` the full path of the folder in which it was started, and `since` when it began, in milliseconds. Asking takes less than 50 milliseconds, however many files there are, and what takes the browser longer to say is the number from the last time |
 | `stop()` | Ends everything. `start` works again without loading the page anew |
 
-What `run` gives:
+What `run` gives, also for a program that has ended before the promise is kept: then `ended` is done already, and `onOutput` still gives everything that it printed.
+
 
 | Part | What it does |
 | --- | --- |
